@@ -1,0 +1,3372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cinde · AI 助手</title>
+<style>
+/* ============ 基础变量 ============ */
+:root {
+  --bg: #F2F2F7;
+  --card: #FFFFFF;
+  --text: #1C1C1E;
+  --secondary: #6C6C70;
+  --accent: #007AFF;
+  --accent-dark: #0062CC;
+  --user-bubble: #007AFF;
+  --user-text: #FFFFFF;
+  --ai-bubble: #E9E9EB;
+  --ai-text: #1C1C1E;
+  --divider: #C6C6C8;
+  --danger: #FF3B30;
+  --orange: #FF9500;
+  --green: #34C759;
+  --purple: #AF52DE;
+  --cyan: #32ADE6;
+  --tag-bg: rgba(0,122,255,0.15);
+  --input-border: rgba(60,60,67,0.29);
+  --shadow: 0 8px 30px rgba(0,0,0,0.12);
+  --nav-height: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --card: #1C1C1E;
+    --text: #F2F2F7;
+    --secondary: #98989F;
+    --accent: #0A84FF;
+    --user-bubble: #0A84FF;
+    --ai-bubble: #2C2C2E;
+    --ai-text: #F2F2F7;
+    --divider: #38383A;
+    --tag-bg: rgba(10,132,255,0.25);
+    --input-border: rgba(84,84,88,0.65);
+    --shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+button { font-family: inherit; border: none; background: none; cursor: pointer; color: inherit; }
+input, textarea { font-family: inherit; font-size: 15px; color: var(--text); }
+textarea { resize: none; }
+
+/* ============ 应用容器 ============ */
+#app {
+  max-width: 520px;
+  margin: 0 auto;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  position: relative;
+  box-shadow: 0 0 60px rgba(0,0,0,0.15);
+}
+
+/* ============ 导航栏 ============ */
+.navbar {
+  height: var(--nav-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border-bottom: 0.5px solid var(--divider);
+  position: relative;
+  flex-shrink: 0;
+  padding-top: env(safe-area-inset-top);
+}
+.navbar .nav-back {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  font-size: 15px;
+  padding: 8px 10px;
+  display: none;
+}
+.navbar .nav-title {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 8px 48px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.navbar .nav-right {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  font-size: 15px;
+  padding: 8px 10px;
+}
+.navbar .nav-title-btn {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
+}
+.navbar .nav-left-btn {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  font-size: 17px;
+  padding: 8px 10px;
+}
+
+/* ============ 页面系统 ============ */
+.page {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.page.active { display: flex; }
+.page-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.page-body::-webkit-scrollbar { width: 0; }
+
+/* ============ 聊天页 ============ */
+#chat-messages {
+  padding: 12px 0 8px;
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#chat-messages::-webkit-scrollbar { width: 0; }
+.msg-row { display: flex; padding: 4px 14px; }
+.msg-row.user { justify-content: flex-end; }
+.msg-row.ai { justify-content: flex-start; }
+.bubble {
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.msg-row.user .bubble {
+  background: var(--user-bubble);
+  color: var(--user-text);
+  border-bottom-right-radius: 4px;
+  user-select: text;
+}
+.msg-row.ai .bubble {
+  background: var(--ai-bubble);
+  color: var(--ai-text);
+  border-bottom-left-radius: 4px;
+  user-select: text;
+  width: fit-content;
+  max-width: 82%;
+}
+.bubble pre {
+  background: rgba(0,0,0,0.08);
+  border-radius: 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  font-size: 13px;
+  margin: 6px 0;
+  white-space: pre;
+}
+@media (prefers-color-scheme: dark) { .bubble pre { background: rgba(255,255,255,0.1); } }
+.bubble code {
+  background: rgba(0,0,0,0.08);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 13px;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { .bubble code { background: rgba(255,255,255,0.12); } }
+.bubble pre code { background: none; padding: 0; }
+.bubble table { border-collapse: collapse; margin: 6px 0; width: 100%; font-size: 13px; }
+.bubble th, .bubble td { border: 1px solid var(--divider); padding: 4px 8px; text-align: left; }
+.bubble th { background: rgba(0,0,0,0.05); }
+@media (prefers-color-scheme: dark) { .bubble th { background: rgba(255,255,255,0.08); } }
+.bubble h1, .bubble h2, .bubble h3, .bubble h4 { margin: 8px 0 4px; line-height: 1.3; }
+.bubble h1 { font-size: 17px; } .bubble h2 { font-size: 16px; } .bubble h3, .bubble h4 { font-size: 15px; }
+.bubble ul, .bubble ol { padding-left: 20px; margin: 4px 0; }
+.bubble p { margin: 4px 0; }
+.bubble a { color: var(--accent); text-decoration: underline; }
+.bubble blockquote {
+  border-left: 3px solid var(--divider);
+  padding-left: 10px;
+  margin: 6px 0;
+  color: var(--secondary);
+}
+.bubble hr { border: none; border-top: 1px solid var(--divider); margin: 8px 0; }
+.bubble img { max-width: 100%; border-radius: 8px; }
+
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  padding: 8px 16px;
+}
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid var(--divider);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ============ 输入区 ============ */
+#stop-bar {
+  display: flex;
+  justify-content: center;
+  padding: 6px 12px 0;
+  flex-shrink: 0;
+}
+#stop-btn {
+  font-size: 13px;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: var(--card);
+  opacity: 0.9;
+}
+#chat-input-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 0.5px solid var(--divider);
+  flex-shrink: 0;
+}
+#chat-input {
+  flex: 1;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-height: 40px;
+  max-height: 120px;
+  background: transparent;
+  outline: none;
+  line-height: 1.4;
+  overflow-y: auto;
+}
+#chat-input::-webkit-scrollbar { width: 0; }
+#send-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.15s;
+}
+#send-btn:disabled { opacity: 0.4; cursor: default; }
+#send-btn svg { width: 18px; height: 18px; }
+
+/* ============ 列表 / 表单（设置类页面） ============ */
+.form { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.form-section {
+  background: var(--card);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 0.5px solid var(--divider);
+}
+.form-section-header {
+  padding: 10px 14px 4px;
+  font-size: 13px;
+  color: var(--secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  background: transparent;
+}
+.form-section-footer {
+  padding: 4px 14px 12px;
+  font-size: 12px;
+  color: var(--secondary);
+  line-height: 1.4;
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid var(--divider);
+  min-height: 46px;
+}
+.form-row:last-child { border-bottom: none; }
+.form-row-label { font-size: 15px; flex-shrink: 0; }
+.form-row-input { flex: 1; text-align: right; border: none; outline: none; background: transparent; font-size: 15px; }
+.form-row-input::placeholder { color: var(--secondary); }
+.form-row.column { flex-direction: column; align-items: stretch; gap: 6px; }
+.form-row .field-label { font-size: 15px; font-weight: 500; }
+textarea.form-textarea {
+  width: 100%;
+  min-height: 80px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.5;
+}
+textarea.form-textarea.tall { min-height: 120px; }
+.form-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 13px 14px;
+  font-size: 15px;
+  width: 100%;
+  color: var(--text);
+}
+.form-btn.primary { color: var(--accent); }
+.form-btn.danger { color: var(--danger); }
+.form-btn.orange { color: var(--orange); }
+.form-btn.green { color: var(--green); }
+.form-btn:disabled { opacity: 0.4; cursor: default; }
+.form-btn + .form-btn { border-top: 0.5px solid var(--divider); }
+.form-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  width: 100%;
+  text-align: left;
+  border-bottom: 0.5px solid var(--divider);
+  color: var(--text);
+}
+.form-link:last-child { border-bottom: none; }
+.form-link .icon { font-size: 17px; width: 26px; text-align: center; }
+.form-link .label { flex: 1; font-weight: 500; }
+.form-link .chevron { color: var(--secondary); font-size: 14px; }
+.form-link .desc { font-size: 12px; color: var(--secondary); flex: 1; text-align: right; }
+
+/* 开关 */
+.switch {
+  position: relative;
+  width: 50px; height: 30px;
+  border-radius: 15px;
+  background: var(--divider);
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+  transition: left 0.2s;
+}
+.switch.on { background: var(--green); }
+.switch.on::after { left: 22px; }
+
+/* 分段控件 */
+.segmented {
+  display: flex;
+  background: var(--card);
+  border: 0.5px solid var(--divider);
+  border-radius: 8px;
+  padding: 2px;
+  margin: 12px;
+}
+.segmented button {
+  flex: 1;
+  padding: 7px 0;
+  font-size: 14px;
+  border-radius: 6px;
+  color: var(--secondary);
+}
+.segmented button.active { background: var(--accent); color: #fff; font-weight: 500; }
+
+/* ============ 文档库 ============ */
+.doc-list { padding: 0 12px 12px; }
+.doc-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 0.5px solid var(--divider);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+.doc-item .doc-icon { font-size: 18px; }
+.doc-item .doc-name { flex: 1; font-size: 14px; word-break: break-all; }
+.doc-item .doc-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.doc-item .doc-tags span {
+  font-size: 11px;
+  background: var(--tag-bg);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 1px 8px;
+}
+
+/* 记忆来源徽章 */
+.mem-src { font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.mem-src-auto { background: rgba(255,149,0,0.15); color: var(--orange); }
+.mem-src-manual { background: rgba(52,199,89,0.15); color: var(--green); }
+.mem-src-import { background: rgba(142,142,147,0.15); color: var(--secondary); }
+.mem-src-conflict { background: rgba(255,59,48,0.15); color: var(--danger); }
+.mem-src-link {
+  font-size: 11px;
+  color: var(--accent);
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  background: transparent;
+}
+#mem-list .doc-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+#mem-list .doc-tags span {
+  font-size: 11px;
+  background: var(--tag-bg);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 1px 8px;
+}
+.doc-item .doc-del { color: var(--danger); font-size: 13px; padding: 4px; }
+.empty-tip { text-align: center; color: var(--secondary); font-size: 14px; padding: 40px 20px; }
+
+/* 标签（流式布局） */
+.tag-wrap { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  background: var(--tag-bg);
+  color: var(--accent);
+  border-radius: 12px;
+  padding: 3px 10px;
+}
+.tag .tag-x { color: var(--secondary); font-size: 12px; }
+
+/* ============ 总结列表 ============ */
+.summary-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border-bottom: 0.5px solid var(--divider);
+  color: var(--text);
+}
+.summary-item:last-child { border-bottom: none; }
+.summary-detail { white-space: pre-wrap; font-size: 14px; padding: 14px; line-height: 1.6; }
+
+/* ============ 模态框 ============ */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 100;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal-mask.show { display: flex; }
+.modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  background: var(--bg);
+  border-radius: 16px 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideUp 0.25s ease;
+}
+@keyframes slideUp { from { transform: translateY(60px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+.modal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--card);
+  border-bottom: 0.5px solid var(--divider);
+  flex-shrink: 0;
+}
+.modal-nav .m-title { font-size: 16px; font-weight: 600; }
+.modal-nav button { font-size: 15px; color: var(--accent); padding: 4px 6px; }
+.modal-nav button.cancel { color: var(--accent); }
+.modal-nav button:disabled { opacity: 0.4; }
+.modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; }
+
+/* 底部操作菜单（长按消息，v1.0.7） */
+.action-sheet {
+  width: 100%;
+  max-width: 520px;
+  background: var(--card);
+  border-radius: 16px 16px 0 0;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.action-sheet button {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 15px;
+  color: var(--text);
+  text-align: left;
+  border-bottom: 0.5px solid var(--divider);
+}
+.action-sheet button:last-child { border-bottom: none; }
+.action-sheet button.danger { color: var(--danger); }
+.action-sheet button.cancel { color: var(--secondary); text-align: center; margin-top: 4px; border-top: 6px solid var(--bg); }
+
+/* 会话列表（v1.0.7） */
+.conv-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid var(--divider);
+}
+.conv-item:last-child { border-bottom: none; }
+.conv-item.active { background: rgba(0,122,255,0.06); }
+.conv-item .conv-main { flex: 1; min-width: 0; }
+.conv-item .conv-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conv-item .conv-meta { font-size: 12px; color: var(--secondary); margin-top: 2px; }
+.conv-item .conv-ops { display: flex; gap: 2px; flex-shrink: 0; }
+.conv-item .conv-ops button {
+  color: var(--secondary);
+  font-size: 15px;
+  padding: 6px 7px;
+  border-radius: 8px;
+}
+.conv-item.hit .conv-hit-preview {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.empty-tip { padding: 40px 20px; text-align: center; color: var(--secondary); font-size: 14px; }
+
+/* 搜索定位高亮 */
+.flash-highlight .bubble {
+  animation: flashBubble 2.2s ease-out;
+}
+@keyframes flashBubble {
+  0% { box-shadow: 0 0 0 3px rgba(255,149,0,0.85); background: rgba(255,149,0,0.18); }
+  100% { box-shadow: 0 0 0 3px rgba(255,149,0,0); background: transparent; }
+}
+
+/* 提示气泡 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.8);
+  color: #fff;
+  font-size: 14px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  z-index: 300;
+  max-width: 80vw;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.toast.show { opacity: 1; }
+.toast.error { background: rgba(255,59,48,0.9); }
+
+/* 通用 */
+.seg-hidden { display: none !important; }
+.divider { height: 12px; }
+.hint { font-size: 12px; color: var(--secondary); padding: 0 4px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= 聊天页 ================= -->
+  <div id="page-chat" class="page active">
+    <div class="navbar">
+      <button class="nav-left-btn" id="chat-convs-btn" title="会话列表">☰</button>
+      <button class="nav-title-btn" id="chat-title-btn">AI 助手</button>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="stop-bar" class="seg-hidden">
+      <button id="stop-btn">⏹ 停止生成</button>
+    </div>
+    <div id="summarizing-bar" class="typing-indicator seg-hidden">
+      <span class="spinner"></span><span id="summarizing-text">正在记录对话…</span>
+    </div>
+    <div id="chat-input-bar">
+      <textarea id="chat-input" placeholder="输入消息…" rows="1"></textarea>
+      <button id="send-btn" disabled aria-label="发送">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= 会话列表（v1.0.7） ================= -->
+  <div id="page-convs" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">💬 会话</div>
+      <button class="nav-right" id="new-conv-btn">＋ 新建</button>
+    </div>
+    <div class="page-body">
+      <div style="padding:10px 12px 6px;">
+        <input type="text" class="form-row-input" id="conv-search" placeholder="🔍 搜索历史消息…" style="text-align:left;border:1px solid var(--input-border);border-radius:10px;padding:9px 12px;background:transparent;outline:none;">
+      </div>
+      <div id="conv-list" style="background:var(--card);border:0.5px solid var(--divider);border-radius:12px;margin:4px 12px 12px;overflow:hidden;"></div>
+    </div>
+  </div>
+
+  <!-- ================= 记忆管理 ================= -->
+  <div id="page-memories" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">🧠 记忆管理</div>
+      <button class="nav-right" id="merge-memories-btn" title="合并相似记忆">✨ 合并</button>
+    </div>
+    <div class="page-body">
+      <div class="form">
+        <div class="form-section" style="padding-bottom:8px;">
+          <div class="form-row">
+            <span class="form-row-label" id="mem-count">共 0 条记忆</span>
+            <input type="text" class="form-row-input" id="mem-search" placeholder="搜索记忆…" style="text-align:left;border:1px solid var(--input-border);border-radius:8px;padding:8px 10px;flex:1;background:transparent;outline:none;">
+          </div>
+          <button class="form-btn" id="add-memory-btn" style="margin-top:8px;border:1px solid var(--divider);border-radius:10px;color:var(--accent)">＋ 手动添加记忆</button>
+        </div>
+      </div>
+      <div id="mem-list" style="background:var(--card);border:0.5px solid var(--divider);border-radius:12px;margin:0 12px;overflow:hidden;"></div>
+    </div>
+  </div>
+
+  <!-- ================= 设置页 ================= -->
+  <div id="page-settings" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">设置</div>
+    </div>
+    <div class="page-body">
+      <div class="form">
+        <div class="form-section">
+          <button class="form-link" data-nav="knowledge"><span class="icon">📚</span><span class="label">知识中心</span><span class="chevron">›</span></button>
+          <button class="form-link" data-nav="memories"><span class="icon">🧠</span><span class="label">记忆管理</span><span class="chevron">›</span></button>
+          <button class="form-link" data-nav="summaries"><span class="icon">📅</span><span class="label">周期性总结</span><span class="chevron">›</span></button>
+          <button class="form-link" data-nav="backup"><span class="icon">💾</span><span class="label">备份与恢复</span><span class="chevron">›</span></button>
+          <button class="form-link" data-nav="devlog"><span class="icon">📝</span><span class="label">更新记录</span><span class="chevron">›</span></button>
+          <button class="form-link" data-nav="models"><span class="icon">🧠</span><span class="label">模型与搜索</span><span class="chevron">›</span></button>
+        </div>
+        <div class="form-section">
+          <div class="form-section-header">DeepSeek API Key</div>
+          <div class="form-row">
+            <span class="form-row-label">API Key</span>
+            <input type="password" class="form-row-input" id="api-key-input" placeholder="请输入你的 API Key" autocomplete="off">
+          </div>
+          <button class="form-btn primary" id="save-key-btn">保存 API Key</button>
+          <button class="form-btn danger" id="clear-key-btn">清除已保存的 Key</button>
+        </div>
+        <div class="form-section seg-hidden" id="mock-mode-tip">
+          <div style="padding:12px 14px;font-size:13px;line-height:1.6;color:var(--secondary);">🎮 <b style="color:var(--text)">当前为体验模式</b>：未配置 API Key，聊天将返回模拟回复。配置 Key 后自动切换为真实对话。</div>
+        </div>
+        <div class="hint">数据仅保存在本机浏览器（localStorage），请勿在公共电脑上保存 API Key。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 知识中心 ================= -->
+  <div id="page-knowledge" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">📚 知识中心</div>
+    </div>
+    <div class="segmented">
+      <button data-ktab="settings" class="active">设定</button>
+      <button data-ktab="documents">文档</button>
+    </div>
+    <div class="page-body" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+      <!-- 设定 Tab -->
+      <div id="ktab-settings">
+        <div class="form">
+          <div class="form-section">
+            <div class="form-section-header">🤖 AI 名字</div>
+            <div class="form-row">
+              <input type="text" class="form-row-input" id="ks-agent-name" placeholder="给智能体取个名字（留空显示「AI 助手」）" style="text-align:left">
+            </div>
+            <div class="form-section-footer">这个名字会显示在聊天界面顶部。</div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-header">🧠 身份 (IDENTITY)</div>
+            <div class="form-row column">
+              <textarea class="form-textarea" id="ks-identity" placeholder="你是谁？你的核心定位。"></textarea>
+              <button class="form-btn" data-fullscreen="identity" style="color:var(--accent);font-size:13px;justify-content:flex-start;padding:4px 0">📝 全屏编辑</button>
+            </div>
+            <div class="form-section-header">✨ 灵魂 (SOUL)</div>
+            <div class="form-row column">
+              <textarea class="form-textarea" id="ks-soul" placeholder="你的性格、价值观、处世哲学。"></textarea>
+              <button class="form-btn" data-fullscreen="soul" style="color:var(--accent);font-size:13px;justify-content:flex-start;padding:4px 0">📝 全屏编辑</button>
+            </div>
+            <div class="form-section-header">👤 用户画像 (USER)</div>
+            <div class="form-row column">
+              <textarea class="form-textarea" id="ks-user" placeholder="关于你的用户（也就是你自己）的重要信息。"></textarea>
+              <button class="form-btn" data-fullscreen="user" style="color:var(--accent);font-size:13px;justify-content:flex-start;padding:4px 0">📝 全屏编辑</button>
+            </div>
+            <div class="form-section-header">🗓️ 人生里程碑 (MILESTONES)</div>
+            <div class="form-row column">
+              <textarea class="form-textarea tall" id="ks-memory" placeholder="关键时间节点，如：孩子生日、家长会日期、重要纪念日、体检安排等。每次对话都会注入给 AI，请保持精简（建议 500 字以内）。"></textarea>
+              <button class="form-btn" data-fullscreen="memory" style="color:var(--accent);font-size:13px;justify-content:flex-start;padding:4px 0">📝 全屏编辑</button>
+            </div>
+            <div class="form-section-footer">人生里程碑会在每次对话时注入给 AI（同身份/灵魂/用户画像），让 AI 始终知道你的关键时间节点。避免放长篇内容以节省 Token。</div>
+            <div class="form-section-header">🛠️ 技能 (SKILLS)</div>
+            <div class="form-row column">
+              <textarea class="form-textarea" id="ks-skills" placeholder="你掌握的能力、专长、工具。"></textarea>
+              <button class="form-btn" data-fullscreen="skills" style="color:var(--accent);font-size:13px;justify-content:flex-start;padding:4px 0">📝 全屏编辑</button>
+            </div>
+          </div>
+          <div class="form-section">
+            <button class="form-btn orange" id="clear-growth-log-btn">清空成长日志</button>
+            <button class="form-btn danger" id="reset-knowledge-btn">清空所有知识库</button>
+          </div>
+        </div>
+      </div>
+      <!-- 文档 Tab -->
+      <div id="ktab-documents" class="seg-hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+        <div class="page-body" style="flex:1">
+          <div id="doc-list" class="doc-list"></div>
+        </div>
+        <div style="padding:10px 12px;border-top:0.5px solid var(--divider);background:var(--card);">
+          <button class="form-btn primary" id="import-docs-btn" style="border:1px solid var(--divider);border-radius:10px">＋ 导入文档</button>
+          <input type="file" id="doc-file-input" multiple accept=".txt,.md,.markdown,.json,.csv,.html,.htm,.swift,.js,.ts,.py,.java,.go,.c,.cpp,.h,text/plain" class="seg-hidden">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 周期性总结 ================= -->
+  <div id="page-summaries" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">📅 周期性总结</div>
+    </div>
+    <div class="page-body">
+      <div id="summary-list" style="background:var(--card);border:0.5px solid var(--divider);border-radius:12px;margin:12px;overflow:hidden;"></div>
+      <button class="form-btn primary" id="gen-summary-btn" style="margin:0 12px 24px;border:1px solid var(--divider);border-radius:12px;background:var(--card)">📝 立即生成周期总结</button>
+    </div>
+  </div>
+
+  <!-- ================= 备份与恢复 ================= -->
+  <div id="page-backup" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">💾 备份与恢复</div>
+    </div>
+    <div class="page-body">
+      <div class="form">
+        <div class="form-section">
+          <div class="form-section-header">📦 全量备份与恢复</div>
+          <button class="form-btn primary" id="export-backup-btn">📤 导出全量备份</button>
+          <button class="form-btn orange" id="import-backup-btn">📥 导入备份</button>
+          <input type="file" id="backup-file-input" accept=".json,application/json" class="seg-hidden">
+          <div class="form-section-footer">支持导入：Cinde 全量备份、单独的 memories.json / messages.json / chunks.json / metadata.json。导入将覆盖对应数据。备份文件与 iOS 版 Cinde 格式兼容。</div>
+        </div>
+        <div class="form-section">
+          <div class="form-section-header">📊 当前数据</div>
+          <div class="form-row"><span class="form-row-label">聊天记录</span><span id="stat-messages" style="color:var(--secondary);font-size:14px">0 条</span></div>
+          <div class="form-row"><span class="form-row-label">记忆</span><span id="stat-memories" style="color:var(--secondary);font-size:14px">0 条</span></div>
+          <div class="form-row"><span class="form-row-label">知识文档</span><span id="stat-docs" style="color:var(--secondary);font-size:14px">0 个</span></div>
+          <div class="form-row"><span class="form-row-label">本地占用</span><span id="stat-storage" style="color:var(--secondary);font-size:14px">…</span></div>
+          <div id="storage-bar-wrap" class="seg-hidden" style="margin:0 12px 4px;height:6px;border-radius:3px;background:var(--divider);overflow:hidden;">
+            <div id="storage-bar" style="height:100%;width:0%;border-radius:3px;background:var(--accent);transition:width 0.4s;"></div>
+          </div>
+          <div class="form-section-footer" id="storage-tip" style="min-height:18px;"></div>
+        </div>
+        <div class="form-section seg-hidden" id="import-result-box">
+          <div class="form-section-header">📋 最近一次导入</div>
+          <div id="import-result-msg" style="padding:12px 14px;font-size:14px;line-height:1.5;color:var(--green);word-break:break-all;"></div>
+          <div id="import-result-warn" style="padding:0 14px 12px;font-size:13px;line-height:1.5;color:var(--orange);display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 开发日志 ================= -->
+  <div id="page-devlog" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">📝 更新记录</div>
+    </div>
+    <div class="page-body">
+      <div id="devlog-list" style="background:var(--card);border:0.5px solid var(--divider);border-radius:12px;margin:12px;overflow:hidden;"></div>
+    </div>
+  </div>
+
+  <!-- ================= 模型与搜索 ================= -->
+  <div id="page-models" class="page">
+    <div class="navbar">
+      <button class="nav-back" data-back>‹ 返回</button>
+      <div class="nav-title">🧠 模型与搜索</div>
+    </div>
+    <div class="page-body">
+      <div class="form">
+        <div class="form-section">
+          <div class="form-section-header">模型选择</div>
+          <label class="form-row"><span class="form-row-label">deepseek-v4-flash（标准对话）</span><input type="radio" name="model" value="deepseek-v4-flash" class="seg-hidden"></label>
+          <label class="form-row"><span class="form-row-label">deepseek-v4-pro（深度思考）</span><input type="radio" name="model" value="deepseek-v4-pro" class="seg-hidden"></label>
+          <div class="form-section-footer">深度思考模型会展示推理过程，但响应速度稍慢，Token 消耗更多。</div>
+        </div>
+        <div class="form-section">
+          <div class="form-row">
+            <span class="form-row-label">启用联网搜索</span>
+            <div class="switch" id="search-switch"></div>
+          </div>
+          <div class="form-section-footer">开启后，模型将尝试检索网络实时信息，但可能增加响应时间和 Token 消耗。</div>
+        </div>
+        <div class="hint" id="model-current"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ================= 全屏编辑模态 ================= -->
+<div class="modal-mask" id="modal-fullscreen">
+  <div class="modal" style="height:92vh;">
+    <div class="modal-nav">
+      <button class="cancel" id="fs-cancel">取消</button>
+      <div class="m-title" id="fs-title">编辑</div>
+      <button id="fs-done">完成</button>
+    </div>
+    <div class="modal-body" style="flex:1;display:flex;">
+      <textarea id="fs-textarea" style="flex:1;min-height:100%;border:none;outline:none;background:var(--bg);font-size:15px;line-height:1.6;padding:4px;"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 标签编辑模态 ================= -->
+<div class="modal-mask" id="modal-tags">
+  <div class="modal">
+    <div class="modal-nav">
+      <button class="cancel" id="tag-cancel">取消</button>
+      <div class="m-title">🏷️ 编辑标签</div>
+      <button id="tag-confirm">确认导入</button>
+    </div>
+    <div class="modal-body">
+      <div class="hint" id="tag-file-name" style="font-size:13px;margin-bottom:8px;"></div>
+      <div id="tag-loading" class="typing-indicator seg-hidden"><span class="spinner"></span><span>AI 正在生成标签…</span></div>
+      <div class="tag-wrap" id="tag-list"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <input type="text" id="tag-new-input" class="form-row-input" placeholder="添加标签（逗号分隔多个）" style="text-align:left;border:1px solid var(--input-border);border-radius:8px;padding:8px 10px;flex:1;background:transparent;outline:none;">
+        <button class="form-btn primary" id="tag-add-btn" style="width:auto;padding:8px 16px;">添加</button>
+      </div>
+      <button class="form-btn" id="tag-regenerate" style="margin-top:12px;border:1px solid var(--divider);border-radius:10px;color:var(--accent)">🤖 AI 重新生成标签</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 记忆编辑模态 ================= -->
+<div class="modal-mask" id="modal-memory-edit">
+  <div class="modal">
+    <div class="modal-nav">
+      <button class="cancel" id="me-cancel">取消</button>
+      <div class="m-title" id="me-title">编辑记忆</div>
+      <button id="me-save">保存</button>
+    </div>
+    <div class="modal-body">
+      <div class="form">
+        <div class="form-section">
+          <div class="form-row column">
+            <textarea class="form-textarea tall" id="me-content" placeholder="记忆内容…"></textarea>
+          </div>
+          <div class="form-row"><input type="date" class="form-row-input" id="me-date" style="text-align:left"></div>
+          <div class="form-row"><input type="text" class="form-row-input" id="me-tags" placeholder="标签（逗号分隔，用于检索加权）" style="text-align:left"></div>
+          <div class="hint" style="margin-top:6px;">标签会参与检索加权，例如：育儿、足球、茶饮研究。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 合并相似记忆模态 ================= -->
+<div class="modal-mask" id="modal-memory-merge">
+  <div class="modal" style="height:88vh;">
+    <div class="modal-nav">
+      <button class="cancel" id="mm-cancel">取消</button>
+      <div class="m-title">✨ 合并相似记忆</div>
+      <button id="mm-confirm">全部合并</button>
+    </div>
+    <div class="modal-body" id="mm-body">
+      <div class="hint" style="margin-bottom:10px;">以下分组的记忆内容高度相似（可能是在多轮对话中反复提炼的），合并后保留最早日期与全部要点，释放注入名额。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 总结详情模态 ================= -->
+<div class="modal-mask" id="modal-summary">
+  <div class="modal" style="height:90vh;">
+    <div class="modal-nav">
+      <button class="cancel" id="sm-close">关闭</button>
+      <div class="m-title">查看总结</div>
+      <span style="width:44px"></span>
+    </div>
+    <div class="modal-body" style="flex:1;"><pre class="summary-detail" id="sm-content" style="white-space:pre-wrap;font-family:inherit;"></pre></div>
+  </div>
+</div>
+
+<!-- ================= 消息操作菜单（长按/右键，v1.0.7） ================= -->
+<div class="modal-mask" id="modal-msg-actions">
+  <div class="action-sheet" id="msg-actions"></div>
+</div>
+
+<!-- ================= 编辑重发模态 ================= -->
+<div class="modal-mask" id="modal-msg-edit">
+  <div class="modal" style="max-width:520px;border-radius:14px;align-self:center;margin:auto;max-height:none;">
+    <div class="modal-nav">
+      <button class="cancel" id="me-edit-cancel">取消</button>
+      <div class="m-title">✏️ 编辑并重新发送</div>
+      <button id="me-edit-save">发送</button>
+    </div>
+    <div class="modal-body">
+      <textarea id="me-edit-content" class="form-textarea tall" placeholder="修改这条消息…" style="min-height:120px;"></textarea>
+      <div class="hint" style="margin-top:6px;">保存后该条消息之后的内容将被删除，并按修改后的内容重新请求 AI。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 会话重命名模态 ================= -->
+<div class="modal-mask" id="modal-conv-rename">
+  <div class="modal" style="max-width:520px;border-radius:14px;align-self:center;margin:auto;max-height:none;">
+    <div class="modal-nav">
+      <button class="cancel" id="cr-cancel">取消</button>
+      <div class="m-title">✏️ 重命名会话</div>
+      <button id="cr-save">保存</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" id="cr-title-input" class="form-row-input" placeholder="会话名称" style="text-align:left;border:1px solid var(--input-border);border-radius:10px;padding:10px 12px;background:transparent;outline:none;">
+    </div>
+  </div>
+</div>
+
+<!-- ================= 确认对话框 ================= -->
+<div class="modal-mask" id="modal-confirm">
+  <div class="modal" style="max-width:340px;border-radius:14px;align-self:center;margin:auto;max-height:none;">
+    <div style="padding:20px;text-align:center;">
+      <div id="cf-title" style="font-size:16px;font-weight:600;margin-bottom:8px;">确认</div>
+      <div id="cf-message" style="font-size:14px;color:var(--secondary);margin-bottom:16px;line-height:1.5;"></div>
+      <div style="display:flex;gap:10px;">
+        <button class="form-btn" id="cf-cancel" style="border:1px solid var(--divider);border-radius:10px;flex:1">取消</button>
+        <button class="form-btn danger" id="cf-ok" style="background:var(--danger);color:#fff;border-radius:10px;flex:1">确认</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ================= 工具函数 ================= */
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function uid() {
+  return (crypto.randomUUID) ? crypto.randomUUID() :
+    "id-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+}
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// 体验模式：未配置 API Key 时，聊天返回模拟回复（伙伴体验用）
+function isMockMode() { return !kget(KEYS.apiKey); }
+
+function mockReply(userMessage) {
+  return "【体验模式】当前未配置 DeepSeek API Key，这是模拟回复。\n\n你说了：「" + String(userMessage).slice(0, 80) + "」\n\n配置真实对话：点击顶部标题 → 设置 → 输入 DeepSeek API Key → 保存。";
+}
+
+// 当前时间信息：注入系统提示，让 AI 具备时间概念
+// （搜索"最近两天"等相对时间时会以此为基准；联网搜索的 instructions 同样携带该参数）
+function currentTimeInfo() {
+  const now = new Date();
+  const pad2 = n => String(n).padStart(2, "0");
+  const week = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][now.getDay()];
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "本地时区";
+  const off = -now.getTimezoneOffset() / 60;
+  const offStr = (off >= 0 ? "UTC+" : "UTC-") + Math.abs(off);
+  return now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日 " + week + " " + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + "（" + tz + "，" + offStr + "）";
+}
+
+function toast(msg, isError) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (isError ? " error" : "");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = "toast"; }, 3000);
+}
+
+function downloadFile(name, content, type) {
+  const blob = new Blob([content], { type: type || "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  a.remove(); URL.revokeObjectURL(url);
+}
+
+/* ================= 存储层（对应 iOS 版 UserDefaults / 文档目录文件） ================= */
+const KEYS = {
+  messages: "cinde_messages",        // 原 messages.json
+  conversations: "cinde_conversations", // 会话列表（v1.0.7 新增，旧数据自动迁移）
+  memories: "cinde_memories",        // 原 memories.json
+  ragChunks: "cinde_rag_chunks",     // 原 RAGData/chunks.json
+  ragMeta: "cinde_rag_metadata",     // 原 RAGData/metadata.json
+  summaries: "cinde_summaries",      // 原 PeriodicSummaries/ 目录
+  devLog: "cinde_devlog",            // 原 UserDefaults devLogEntries
+  agentName: "cinde_agentName",
+  agentExperience: "cinde_agentExperience",
+  agentSoul: "cinde_agentSoul",
+  agentSkills: "cinde_agentSkills",
+  identity: "cinde_knowledge_identity",
+  soul: "cinde_knowledge_soul",
+  user: "cinde_knowledge_user",
+  memory: "cinde_knowledge_memory",
+  skills: "cinde_knowledge_skills",
+  model: "cinde_selectedModel",
+  search: "cinde_enableSearch",
+  apiKey: "cinde_api_key"
+};
+const kget = (k) => localStorage.getItem(k) ?? "";
+const kset = (k, v) => localStorage.setItem(k, v);
+const kdel = (k) => localStorage.removeItem(k);
+const jget = (k, def) => { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } };
+const jset = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+/* ================= IndexedDB 大容量存储层 ================= */
+// 长期方案：大数据（对话/记忆/文档/总结/日志）写入 IndexedDB，容量从 localStorage 的 5MB
+// 提升到可用磁盘空间（GB 级）；配置类小键（Key/模型/开关等）继续留在 localStorage。
+// IndexedDB 不可用时（隐私模式等）自动回退 localStorage，应用照常工作。
+const DB_NAME = "cinde_db";
+const DB_STORE = "kv";
+const BIG_KEYS = new Set([KEYS.messages, KEYS.conversations, KEYS.memories, KEYS.ragChunks, KEYS.ragMeta, KEYS.summaries, KEYS.devLog]);
+
+let dbPromise = null;
+let idbFailed = false; // IndexedDB 打开或读写失败后置位，本次会话回退 localStorage
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+  if (typeof indexedDB === "undefined") {
+    idbFailed = true;
+    return Promise.reject(new Error("当前环境不支持 IndexedDB"));
+  }
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => { idbFailed = true; reject(req.error); };
+    req.onblocked = () => { idbFailed = true; reject(new Error("IndexedDB 被占用")); };
+  });
+  return dbPromise;
+}
+
+function idbTx(mode, fn) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, mode);
+    const req = fn(tx.objectStore(DB_STORE));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
+}
+const idbGet = (k) => idbTx("readonly", s => s.get(k));
+const idbSet = (k, v) => idbTx("readwrite", s => s.put(v, k));
+const idbDel = (k) => idbTx("readwrite", s => s.delete(k));
+
+// 统一读写接口：大对象 → IndexedDB（失败回退 localStorage），小配置 → localStorage
+async function storeGet(key) {
+  if (BIG_KEYS.has(key) && !idbFailed) {
+    try {
+      const v = await idbGet(key);
+      if (v !== undefined) return v;
+    } catch (e) { idbFailed = true; }
+  }
+  return jget(key, undefined);
+}
+async function storeSet(key, value) {
+  if (BIG_KEYS.has(key) && !idbFailed) {
+    try { await idbSet(key, value); return; } catch (e) { idbFailed = true; }
+  }
+  jset(key, value);
+}
+async function storeRemove(key) {
+  if (BIG_KEYS.has(key) && !idbFailed) {
+    try { await idbDel(key); return; } catch (e) { idbFailed = true; }
+  }
+  localStorage.removeItem(key);
+}
+
+// 一次性迁移：把 localStorage 里的旧大数据搬入 IndexedDB，全部写入成功后才清理旧数据
+const MIGRATE_FLAG = "cinde_db_migrated";
+async function migrateStorage() {
+  if (localStorage.getItem(MIGRATE_FLAG) || typeof indexedDB === "undefined") return;
+  try {
+    await openDB();
+    const migratedKeys = [];
+    for (const key of BIG_KEYS) {
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      let v;
+      try { v = JSON.parse(raw); } catch (e) { continue; }
+      await idbSet(key, v);
+      migratedKeys.push(key);
+    }
+    // 读回校验：确认已写入后再清理 localStorage 旧数据（失败则回退，数据不丢）
+    for (const key of migratedKeys) {
+      const chk = await idbGet(key);
+      if (chk === undefined) throw new Error("迁移校验失败：" + key);
+    }
+    for (const key of migratedKeys) localStorage.removeItem(key);
+    localStorage.setItem(MIGRATE_FLAG, "1");
+    console.log("✅ 数据已迁移至 IndexedDB 大容量存储（" + migratedKeys.length + " 个数据块）");
+  } catch (e) {
+    console.warn("IndexedDB 迁移失败，继续使用 localStorage:", e.message);
+    idbFailed = true;
+  }
+}
+
+/* ================= 全局状态 ================= */
+let messages = [];   // {id, content, displayedContent, isUser, convId}
+let conversations = []; // {id, title, createdAt, updatedAt} 会话列表（v1.0.7）
+let currentConvId = null; // 当前打开的会话
+let memories = [];   // {id, content, date, source, tags}
+let ragChunks = [];  // {id, content, embedding, fileName, chunkIndex}
+let ragMeta = [];    // {fileName, uploadDate, chunkCount, tags}
+let summaries = [];  // {name, content, date}
+let devLogs = [];    // {id, version, date, title, changes}
+
+// 兼容多种日期格式：ISO 字符串 / Unix 秒 / Unix 毫秒 / Apple 参考日期秒
+// （Apple 参考日期 2001-01-01 起算，iOS 备份导出 memories 的 date 就是这种格式，
+//   数值约 8e8，比 Unix 秒小，需加 978307200 转换，否则会被解析成 1995 年）
+function parseMemoryDate(d) {
+  if (d === undefined || d === null || d === "") return new Date(0).toISOString();
+  if (typeof d === "number") {
+    if (d > 1e12) return new Date(d).toISOString();   // Unix 毫秒（13 位）
+    if (d < 978307200) d += 978307200;                // Apple 参考日期秒 → Unix 秒
+    return new Date(d * 1000).toISOString();          // Unix 秒
+  }
+  const t = new Date(d).getTime();
+  return isNaN(t) ? new Date(0).toISOString() : new Date(d).toISOString();
+}
+
+async function loadAll() {
+  // 归一化：兼容导入的 messages.json / memories.json / chunks.json / metadata.json
+  // （这些文件没有 id / displayedContent 等内部字段）
+  const rawMessages = (await storeGet(KEYS.messages)) ?? [];
+  messages = rawMessages.map(m => ({
+    id: m.id || uid(),
+    content: String(m.content ?? ""),
+    displayedContent: m.displayedContent !== undefined ? String(m.displayedContent) : String(m.content ?? ""),
+    isUser: m.isUser === true,
+    convId: m.convId || null
+  }));
+  // 会话列表（旧数据没有 convId 时自动归入默认会话，不丢任何历史）
+  const rawConvs = (await storeGet(KEYS.conversations)) ?? [];
+  conversations = rawConvs.map(c => ({
+    id: c.id || uid(),
+    title: String(c.title || "新会话"),
+    createdAt: c.createdAt || new Date().toISOString(),
+    updatedAt: c.updatedAt || c.createdAt || new Date().toISOString(),
+    summary: c.summary ?? null,          // 滚动摘要（v1.0.9）：早期内容压缩后的摘要
+    summaryCount: c.summaryCount ?? 0    // 已压缩的消息条数（增量压缩基准）
+  }));
+  reconcileConversations();
+  const rawMemories = (await storeGet(KEYS.memories)) ?? [];
+  memories = rawMemories.map(m => ({
+    id: m.id || uid(),
+    content: String(m.content ?? ""),
+    date: parseMemoryDate(m.date),
+    source: m.source ?? null,
+    tags: m.tags ?? null,
+    srcConvId: m.srcConvId ?? null,   // 来源会话（记忆溯源 v1.0.8）
+    srcMsgId: m.srcMsgId ?? null,      // 来源消息（定位跳转用）
+    confidence: m.confidence || (m.source === "手动" ? "high" : (m.source === "对话" ? "medium" : "low")), // 置信度分级（v1.0.9）
+    conflictWith: m.conflictWith ?? null // 冲突互指（v1.0.9）
+  }));
+  const rawChunks = (await storeGet(KEYS.ragChunks)) ?? [];
+  ragChunks = rawChunks.map(c => ({
+    id: c.id || uid(),
+    content: String(c.content ?? ""),
+    embedding: Array.isArray(c.embedding) ? c.embedding : [],
+    fileName: String(c.fileName ?? ""),
+    chunkIndex: c.chunkIndex ?? 0
+  }));
+  const rawMeta = (await storeGet(KEYS.ragMeta)) ?? [];
+  ragMeta = rawMeta.map(m => ({
+    fileName: String(m.fileName ?? ""),
+    uploadDate: m.uploadDate || new Date().toISOString(),
+    chunkCount: m.chunkCount ?? 0,
+    tags: Array.isArray(m.tags) ? m.tags : []
+  }));
+  summaries = (await storeGet(KEYS.summaries)) ?? [];
+  devLogs = (await storeGet(KEYS.devLog)) ?? [];
+  if (!kget(KEYS.model)) kset(KEYS.model, "deepseek-v4-flash");
+  migrateModelName(); // 旧模型名（chat/reasoner）自动迁移到 V4
+}
+async function saveMessages() { await storeSet(KEYS.messages, messages.map(m => ({ content: m.content, isUser: m.isUser, convId: m.convId || null }))); }
+async function saveConversations() { await storeSet(KEYS.conversations, conversations); }
+
+/* ================= 会话管理（v1.0.7） ================= */
+// 兜底：确保至少有一个会话；孤儿消息（导入/旧数据）归入默认会话
+function reconcileConversations() {
+  if (!conversations.length) {
+    const now = new Date().toISOString();
+    conversations.push({ id: uid(), title: "新会话", createdAt: now, updatedAt: now });
+  }
+  const ids = new Set(conversations.map(c => c.id));
+  const fallback = [...conversations].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0].id;
+  let changed = false;
+  for (const m of messages) {
+    if (!m.convId || !ids.has(m.convId)) { m.convId = fallback; changed = true; }
+  }
+  if (changed) saveMessages();
+  if (!currentConvId || !ids.has(currentConvId)) {
+    currentConvId = fallback;
+  }
+}
+
+// 会话有活动时更新 updatedAt；首条用户消息自动生成会话标题（取前 12 字）
+function touchConversation(convId, firstUserText) {
+  const conv = conversations.find(c => c.id === convId);
+  if (!conv) return;
+  conv.updatedAt = new Date().toISOString();
+  if (firstUserText && conv.title === "新会话") {
+    conv.title = Array.from(firstUserText).slice(0, 12).join("").trim() || "新会话";
+  }
+  saveConversations();
+}
+
+function newConversation() {
+  const now = new Date().toISOString();
+  const conv = { id: uid(), title: "新会话", createdAt: now, updatedAt: now };
+  conversations.unshift(conv);
+  currentConvId = conv.id;
+  saveConversations();
+  renderConvList();
+  goPage("chat");
+  renderChat();
+}
+
+function deleteConversation(id) {
+  const conv = conversations.find(c => c.id === id);
+  showConfirm("删除会话", conv ? "确定删除会话「" + conv.title + "」及其全部消息吗？此操作不可恢复。" : "确定删除该会话及其全部消息吗？此操作不可恢复。", async () => {
+    conversations = conversations.filter(c => c.id !== id);
+    messages = messages.filter(m => m.convId !== id);
+    await saveConversations();
+    await saveMessages();
+    if (currentConvId === id) {
+      currentConvId = conversations.length ? conversations[0].id : null;
+      if (!currentConvId) {
+        const now = new Date().toISOString();
+        currentConvId = uid();
+        conversations.push({ id: currentConvId, title: "新会话", createdAt: now, updatedAt: now });
+        await saveConversations();
+      }
+      renderChat();
+    }
+    renderConvList();
+    toast("会话已删除");
+  });
+}
+
+function renameConversation(id, title) {
+  const conv = conversations.find(c => c.id === id);
+  if (!conv) return;
+  conv.title = title.trim() || "新会话";
+  saveConversations();
+  renderConvList();
+}
+
+function switchConversation(id) {
+  if (!conversations.some(c => c.id === id)) return;
+  currentConvId = id;
+  renderChat();
+  if (location.hash === "#convs") goPage("chat");
+  else renderConvList();
+}
+async function saveMemories() { await storeSet(KEYS.memories, memories); }
+async function saveRag() { await storeSet(KEYS.ragChunks, ragChunks); await storeSet(KEYS.ragMeta, ragMeta); }
+async function saveSummaries() { await storeSet(KEYS.summaries, summaries); }
+async function saveDevLogs() { await storeSet(KEYS.devLog, devLogs); }
+
+/* ================= DeepSeek 服务 ================= */
+const DEEPSEEK_URL = "https://api.deepseek.com/v1/chat/completions";
+const DEEPSEEK_RESPONSES_URL = "https://api.deepseek.com/v1/responses";
+
+async function postJson(url, apiKey, body, signal) {
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
+      body: JSON.stringify(body),
+      signal: signal || undefined
+    });
+  } catch (e) {
+    if (e && e.name === "AbortError") throw e; // 用户主动停止，原样抛出由调用方处理
+    throw new Error("网络请求失败（可能是浏览器跨域限制）。" + (e.message || ""));
+  }
+  if (!res.ok) {
+    let msg = "HTTP " + res.status;
+    try {
+      const j = await res.json();
+      msg = (j.error && j.error.message) ? j.error.message : JSON.stringify(j);
+    } catch (e) { /* 保留状态码信息 */ }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+// 联网搜索通道：Responses API + web_search 工具
+// （V4 起官方将联网搜索迁移到 Responses API，ChatCompletions 的 enable_search 不再保证生效）
+async function deepSeekSearch(apiKey, model, history, signal) {
+  const sys = history.find(h => h.role === "system");
+  const rest = history.filter(h => h.role !== "system").map(h => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.content }));
+  const body = {
+    model: model,
+    instructions: sys ? sys.content : "你是一个智能助手。",
+    input: rest,
+    tools: [{ type: "web_search" }],
+    stream: false
+  };
+  if (model === "deepseek-v4-pro") body.reasoning = { effort: "high" };
+  const j = await postJson(DEEPSEEK_RESPONSES_URL, apiKey, body, signal);
+  const text = (j.output || [])
+    .filter(o => o.type === "message")
+    .map(o => (o.content || []).map(c => c.text || "").join(""))
+    .join("");
+  if (!text) throw new Error("联网搜索未返回内容" + (j.error ? "：" + (j.error.message || "") : ""));
+  return text;
+}
+
+async function deepSeekChat(history, signal) {
+  const apiKey = kget(KEYS.apiKey);
+  if (!apiKey) throw new Error("未设置 DeepSeek API Key，请前往「设置」页配置");
+  const model = kget(KEYS.model) || "deepseek-v4-flash";
+  if (kget(KEYS.search) === "true") return deepSeekSearch(apiKey, model, history, signal);
+  const body = { model: model, messages: history, stream: false };
+  if (model === "deepseek-v4-pro") { body.thinking = { type: "enabled" }; body.reasoning_effort = "high"; }
+  const j = await postJson(DEEPSEEK_URL, apiKey, body, signal);
+  const content = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : "";
+  if (!content) throw new Error("API 返回内容为空");
+  return content;
+}
+
+/* ================= 分词与检索（移植自 LocalRetriever / RAGManager / MemoryService） ================= */
+const STOP_WORDS = new Set([
+  "的","了","在","是","我","有","和","就","不","人","都","一","一个","上","也","很",
+  "到","说","要","去","你","会","着","没有","看","好","自己","这","那","它","他","她",
+  "我们","你们","他们","什么","怎么","如何","为什么","因为","所以","但是","如果","那么"
+]);
+
+function tokenize(text) {
+  const lower = String(text || "").toLowerCase();
+  if (/[\u4e00-\u9fff]/.test(lower)) {
+    // 中文：逐字符切分（近似 MemoryService 逻辑），过滤停用词
+    const chars = Array.from(lower.replace(/[\s\p{P}\p{S}]/gu, ""));
+    return chars.filter(c => !STOP_WORDS.has(c));
+  }
+  // 英文：按非字母数字分割
+  return lower.split(/[^a-z0-9]+/).filter(w => w.length > 1 && !STOP_WORDS.has(w));
+}
+
+// RAG 文档 TF-IDF 检索（含标签加分），移植自 RAGManager.performTFIDFSearch
+function tfidfSearch(query, k) {
+  const docs = ragChunks.map(c => c.content);
+  const qTokens = tokenize(query);
+  if (!qTokens.length || !docs.length) return [];
+
+  const docTokenCounts = [];
+  const globalTermFreq = {};
+  for (const doc of docs) {
+    const freq = {};
+    for (const t of tokenize(doc)) {
+      freq[t] = (freq[t] || 0) + 1;
+      globalTermFreq[t] = (globalTermFreq[t] || 0) + 1;
+    }
+    docTokenCounts.push(freq);
+  }
+  const totalDocs = docs.length;
+  const tagsMap = {};
+  for (const m of ragMeta) tagsMap[m.fileName] = m.tags || [];
+
+  const scores = [];
+  for (let idx = 0; idx < docTokenCounts.length; idx++) {
+    const freq = docTokenCounts[idx];
+    let score = 0;
+    for (const qt of qTokens) {
+      const tf = freq[qt] || 0;
+      const df = globalTermFreq[qt] || 0;
+      const idf = df > 0 ? Math.log(totalDocs / df) : 0;
+      score += tf * idf;
+    }
+    const len = tokenize(docs[idx]).length;
+    if (len > 0) score /= Math.sqrt(len);
+    // 标签加分：标签包含查询词或查询词包含标签
+    const docTags = tagsMap[ragChunks[idx].fileName] || [];
+    for (const qt of qTokens) {
+      for (const tag of docTags) {
+        if (tag.toLowerCase().includes(qt) || qt.includes(tag.toLowerCase())) score += 0.3;
+      }
+    }
+    scores.push({ idx, score });
+  }
+  scores.sort((a, b) => b.score - a.score);
+  return scores.slice(0, k).map(s => ragChunks[s.idx].content);
+}
+
+// 记忆检索（时间加权 + 标签加权），移植自 MemoryService.retrieveRelevantMemories
+function retrieveRelevantMemories(query, preferredTags, limit) {
+  limit = limit || 5;
+  const qWords = tokenize(query);
+  if (!memories.length || !qWords.length) return [];
+  const scored = [];
+  for (const entry of memories) {
+    const eWords = tokenize(entry.content);
+    const common = qWords.filter(w => eWords.includes(w)).length;
+    if (common === 0) continue;
+    const daysAgo = Math.max(0, (Date.now() - new Date(entry.date).getTime()) / 86400000);
+    // 时间加权：越近越高；下限 0.1，避免老记忆被完全压制（导入备份的场景）
+    const timeWeight = Math.max(0.1, 1 - daysAgo / 30);
+    let score = common * timeWeight;
+    // 置信度加权（v1.0.9）：手动=高 +0.4 / 导入=低 -0.4 / 自动=中 0
+    if (entry.confidence === "high") score += 0.4;
+    else if (entry.confidence === "low") score -= 0.4;
+    if (entry.tags && entry.tags.length && preferredTags && preferredTags.length) {
+      const matched = entry.tags.filter(t => preferredTags.includes(t)).length;
+      if (matched) score += matched * 0.5;
+    }
+    if (!isFinite(score)) score = 0; // 日期异常等导致 NaN 时兜底
+    scored.push({ entry, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map(s => s.entry);
+}
+
+// 统一知识检索：返回 { docs, memories } 分开注入
+// （记忆与文档不再混合排序，避免文档固定高分把记忆挤出注入列表）
+async function retrieveKnowledge(query, limit) {
+  limit = limit || 4;
+  const expanded = expandTags(query);
+  let docs = [];
+  try {
+    docs = tfidfSearch(query, 5);
+  } catch (e) { console.warn("RAG 检索失败:", e); }
+  const memoriesHit = retrieveRelevantMemories(query, expanded, 8);
+  return { docs, memories: memoriesHit };
+}
+
+// 标签扩展映射表（移植自 KnowledgeRetrievalService.tagMapping）
+const TAG_MAPPING = {
+  "安安": ["育儿", "亲子", "英语决策树"],
+  "桃子": ["家庭", "伴侣"],
+  "儿子": ["育儿", "亲子"],
+  "女儿": ["育儿", "亲子"],
+  "劳动法": ["HRSSC", "合同", "解除", "劳动纠纷"],
+  "HR": ["HRSSC", "员工服务"],
+  "残保金": ["HRSSC", "优化", "政策"],
+  "HRSSC": ["员工服务", "HR", "流程优化"],
+  "木工": ["CNC", "设计", "手工", "阳台工区"],
+  "减重": ["营养", "运动", "健康", "体重"],
+  "体重": ["减重", "健康", "运动"],
+  "英语": ["育儿英语", "决策树", "学习"],
+  "育儿": ["亲子", "教育", "成长"],
+  "从内部看": ["分析", "框架", "机制", "利益结构"],
+  "决策树": ["育儿", "职业", "框架"],
+  "复盘": ["反思", "成长", "决策"],
+  "设计": ["CNC", "木工", "美学"],
+  "编程": ["Swift", "iOS", "开发"],
+  "AI": ["人工智能", "智能体", "大模型"],
+  "书": ["阅读", "知识", "学习"]
+};
+
+function expandTags(query) {
+  const lower = String(query).toLowerCase();
+  const matched = [];
+  for (const [kw, tags] of Object.entries(TAG_MAPPING)) {
+    if (lower.includes(kw.toLowerCase())) matched.push(...tags);
+  }
+  return [...new Set(matched)];
+}
+
+/* ================= Markdown 渲染（移植自 MarkdownText，自研轻量解析器） ================= */
+function mdInline(text) {
+  let s = escapeHtml(text);
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s;
+}
+
+function renderMarkdown(md) {
+  const lines = String(md || "").split("\n");
+  const out = [];
+  let codeOpen = false;
+  let codeLines = [];
+  let para = [];
+  let tableRows = null;
+  let listType = null;
+  let listItems = [];
+
+  const flushPara = () => {
+    if (para.length) { out.push("<p>" + para.map(mdInline).join("<br>") + "</p>"); para = []; }
+  };
+  const flushList = () => {
+    if (listItems.length) {
+      const tag = listType === "ol" ? "ol" : "ul";
+      out.push("<" + tag + ">" + listItems.map(i => "<li>" + i + "</li>").join("") + "</" + tag + ">");
+      listItems = []; listType = null;
+    }
+  };
+  const flushTable = () => {
+    if (tableRows && tableRows.length) {
+      const head = tableRows[0].map(c => "<th>" + mdInline(c) + "</th>").join("");
+      const body = tableRows.slice(1).map(r => "<tr>" + r.map(c => "<td>" + mdInline(c) + "</td>").join("") + "</tr>").join("");
+      out.push("<table><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table>");
+      tableRows = null;
+    }
+  };
+  const flushCode = () => {
+    if (codeOpen) {
+      out.push("<pre><code>" + escapeHtml(codeLines.join("\n")) + "</code></pre>");
+      codeLines = []; codeOpen = false;
+    }
+  };
+  const flushAll = () => { flushPara(); flushList(); flushTable(); flushCode(); };
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const t = raw.trim();
+
+    if (t.startsWith("```")) {
+      flushPara(); flushList(); flushTable();
+      if (!codeOpen) { codeOpen = true; codeLines = []; } else { out.push("<pre><code>" + escapeHtml(codeLines.join("\n")) + "</code></pre>"); codeLines = []; codeOpen = false; }
+      continue;
+    }
+    if (codeOpen) { codeLines.push(raw); continue; }
+
+    // 表格：以 | 开头且下一行是分隔行
+    if (t.startsWith("|") && t.endsWith("|") && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+      flushPara(); flushList(); flushCode();
+      tableRows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        const row = lines[i].trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+        // 跳过分隔行（如 | --- | :---: |）
+        const isSepRow = row.every(cell => /^:?-{1,}:?$/.test(cell));
+        if (!isSepRow) tableRows.push(row);
+        i++;
+      }
+      i--;
+      continue;
+    }
+    if (tableRows) {
+      if (t.startsWith("|")) {
+        tableRows.push(t.replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+        continue;
+      }
+      flushTable();
+    }
+
+    // 代码块结束保护
+    const h = t.match(/^(#{1,4})\s+(.*)$/);
+    if (h) {
+      flushPara(); flushList(); flushTable(); flushCode();
+      const lv = h[1].length;
+      out.push("<h" + lv + ">" + mdInline(h[2]) + "</h" + lv + ">");
+      continue;
+    }
+    if (/^(-{3,}|\*{3,})$/.test(t)) {
+      flushPara(); flushList(); flushTable(); flushCode();
+      out.push("<hr>");
+      continue;
+    }
+    if (/^>\s?/.test(t)) {
+      flushPara(); flushList(); flushTable(); flushCode();
+      let quoteLines = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) { quoteLines.push(mdInline(lines[i].replace(/^>\s?/, ""))); i++; }
+      i--;
+      out.push("<blockquote>" + quoteLines.join("<br>") + "</blockquote>");
+      continue;
+    }
+    const ulm = t.match(/^[-*+]\s+(.*)$/);
+    if (ulm) {
+      flushPara(); flushTable(); flushCode();
+      if (listType !== "ul") { flushList(); listType = "ul"; }
+      listItems.push(mdInline(ulm[1]));
+      continue;
+    }
+    const olm = t.match(/^\d+\.\s+(.*)$/);
+    if (olm) {
+      flushPara(); flushTable(); flushCode();
+      if (listType !== "ol") { flushList(); listType = "ol"; }
+      listItems.push(mdInline(olm[1]));
+      continue;
+    }
+    if (t === "") { flushPara(); flushList(); flushTable(); continue; }
+
+    flushList(); flushTable();
+    para.push(raw);
+  }
+  flushAll();
+  return out.join("");
+}
+/* ================= 网页抓取（移植自 WebReaderService；浏览器跨域限制下可能失败） ================= */
+async function readWebPage(url) {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const html = await res.text();
+    let text = html
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<[^>]+>/g, " ");
+    text = text.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    text = text.replace(/\s+/g, " ").trim();
+    const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 15);
+    return lines.join("\n").slice(0, 8000);
+  } catch (e) {
+    console.warn("网页抓取失败（浏览器跨域限制）:", e.message);
+    return "";
+  }
+}
+
+function extractURL(text) {
+  const m = String(text).match(/https?:\/\/[^\s）)\]】,，。；;]+/);
+  return m ? m[0] : null;
+}
+
+/* ================= RAG 文档管理（移植自 RAGManager） ================= */
+function chunkDocument(content) {
+  const paragraphs = String(content).split(/\n{2,}/);
+  const result = [];
+  let current = "";
+  for (const para of paragraphs) {
+    const trimmed = para.trim();
+    if (!trimmed) continue;
+    if ((current + trimmed).length < 1000) {
+      current = current ? current + "\n\n" + trimmed : trimmed;
+    } else {
+      if (current) result.push(current);
+      current = trimmed;
+    }
+  }
+  if (current) result.push(current);
+  return result;
+}
+
+async function importDocument(fileName, content, tags) {
+  const chunks = chunkDocument(content);
+  if (!chunks.length) return;
+  const newChunks = chunks.map((text, i) => ({ id: uid(), content: text, embedding: [], fileName: fileName, chunkIndex: i }));
+  ragChunks.push(...newChunks);
+  ragMeta.push({ fileName: fileName, uploadDate: new Date().toISOString(), chunkCount: newChunks.length, tags: tags || [] });
+  await saveRag();
+}
+
+async function deleteDocument(fileName) {
+  ragChunks = ragChunks.filter(c => c.fileName !== fileName);
+  ragMeta = ragMeta.filter(m => m.fileName !== fileName);
+  await saveRag();
+}
+
+function getAllDocumentNames() { return ragMeta.map(m => m.fileName); }
+
+// AI 生成标签（移植自 DocumentLibraryView.generateTagsForDocument）
+async function generateTags(content) {
+  if (isMockMode()) return []; // 体验模式：无 API Key，不调用 AI，可手动添加标签
+  const preview = String(content).length > 2000 ? String(content).slice(0, 2000) : String(content);
+  const prompt = "请根据以下文档内容，提取 3-5 个关键词作为标签。\n只输出标签列表，用逗号分隔，不要有其他内容。\n标签应使用中文或英文，每个标签 1-4 个字。\n保证标签之间具有区分度，不要重复。\n\n文档内容：\n" + preview;
+  const resp = await deepSeekChat([
+    { role: "system", content: "你是一个标签提取助手，只输出关键词列表，用逗号分隔。" },
+    { role: "user", content: prompt }
+  ]);
+  const cleaned = resp.replace(/\n/g, "").replace(/，/g, ",").replace(/、/g, ",");
+  const raw = cleaned.split(",").map(s => s.trim()).filter(Boolean);
+  return [...new Set(raw)].slice(0, 5);
+}
+
+/* ================= 成长总结（移植自 ChatView.performGrowthSummary） ================= */
+let isSummarizing = false;
+
+function showSummarizing(show, text) {
+  if (text) $("summarizing-text").textContent = text;
+  $("summarizing-bar").classList.toggle("seg-hidden", !show);
+}
+
+async function performGrowthSummary(history, srcConvId, srcMsgId) {
+  if (isSummarizing || isMockMode()) return; // 体验模式跳过成长总结
+  isSummarizing = true;
+  showSummarizing(true);
+  const prompt = "请仔细阅读以下对话，提取出用户在这轮对话中新透露的**个人信息、经历、观点、偏好、重要事件或需求**。\n如果用户没有透露任何新信息，只回复“无新信息”。\n请用简洁、清晰的要点形式输出，每条用“- ”开头。\n只输出这些新信息，不要输出其他内容。";
+  try {
+    const summary = await deepSeekChat([
+      { role: "system", content: "你是一个信息提取助手。请只输出用户新透露的信息，不要加任何其他内容。" },
+      { role: "user", content: prompt },
+      { role: "user", content: "对话内容：\n" + history.map(h => h.role + ": " + h.content).join("\n") }
+    ]);
+    const trimmed = summary.trim();
+    if (trimmed && !trimmed.startsWith("无新信息")) {
+      // 入库前治理（v1.0.9）：拆要点 → 去重合并 → 冲突标记 → 置信度分级
+      const points = trimmed.split(/\n+/).map(s => s.replace(/^[-•]\s*/, "").trim()).filter(Boolean);
+      let added = 0, merged = 0, conflicted = 0;
+      for (const p of points) {
+        let best = null, bestSim = 0;
+        for (const m of memories) {
+          const sim = memorySimilarity(p, m.content);
+          if (sim > bestSim) { bestSim = sim; best = m; }
+        }
+        if (best && bestSim > 0.85) {
+          // 高度相似：合并进已有记忆（行级去重），避免重复堆叠
+          const lines = String(best.content).split(/\n+/).map(s => s.trim()).filter(Boolean);
+          if (!lines.some(l => memorySimilarity(l, p) > 0.85)) {
+            best.content = lines.concat(p).join("\n");
+            best.confidence = "medium";
+            merged++;
+          }
+        } else if (best && bestSim > 0.45 && detectConflict(best.content, p)) {
+          // 主题相关但观点相反：互相标记冲突，等用户核实
+          const newMem = { id: uid(), content: p, date: new Date().toISOString(), source: "对话", tags: null, confidence: "medium", conflictWith: best.id, srcConvId: srcConvId || null, srcMsgId: srcMsgId || null };
+          memories.push(newMem);
+          best.conflictWith = newMem.id;
+          conflicted++;
+        } else {
+          memories.push({ id: uid(), content: p, date: new Date().toISOString(), source: "对话", tags: null, confidence: "medium", srcConvId: srcConvId || null, srcMsgId: srcMsgId || null });
+          added++;
+        }
+      }
+      await saveMemories();
+      console.log("✅ 成长总结已存入记忆（新增 " + added + " / 合并 " + merged + " / 冲突 " + conflicted + "，来源：会话 " + (srcConvId || "无") + "）");
+    }
+  } catch (e) {
+    console.warn("成长总结失败:", e.message);
+  }
+  isSummarizing = false;
+  showSummarizing(false);
+}
+
+/* ================= 滚动摘要压缩（v1.0.9） ================= */
+let isCompressingSummary = false;
+
+// 超长会话自动压缩：单会话超 60 条且距上次压缩新增 >= 30 条时，
+// 把最近 20 条之外的内容压成摘要存入会话，历史构建 = 摘要 + 最近 20 条
+async function maybeSummarizeConversation(convId) {
+  if (isCompressingSummary || isMockMode()) return; // 体验模式跳过
+  const conv = conversations.find(c => c.id === convId);
+  if (!conv) return;
+  const convMsgs = messages.filter(m => m.convId === convId);
+  if (convMsgs.length < 60) return;
+  const since = convMsgs.length - (conv.summaryCount || 0);
+  if (since < 30) return;
+  isCompressingSummary = true;
+  showSummarizing(true, "正在压缩长对话…");
+  try {
+    const keep = 20;
+    const old = convMsgs.slice(0, convMsgs.length - keep);
+    const text = old.map(m => (m.isUser ? "用户：" : "AI：") + String(m.content).slice(0, 300)).join("\n").slice(0, 6000);
+    if (!text.trim()) return;
+    const reply = await deepSeekChat([
+      { role: "system", content: "你是对话摘要助手，只输出摘要正文，不要其他内容。" },
+      { role: "user", content: "把以下对话压缩成简洁摘要（150 字以内），保留人物、时间、决定、偏好、待办等关键事实，不要加标题：\n" + text }
+    ]);
+    const trimmed = reply.trim();
+    if (trimmed) {
+      conv.summary = trimmed;
+      conv.summaryCount = convMsgs.length - keep; // 已压缩条数（下次增量压缩的基准）
+      await saveConversations();
+      console.log("✅ 会话摘要已更新（" + convMsgs.length + " 条 → 摘要 + 最近 " + keep + " 条）");
+    }
+  } catch (e) {
+    console.warn("会话摘要压缩失败:", e.message);
+  }
+  isCompressingSummary = false;
+  showSummarizing(false);
+}
+
+/* ================= 周期性总结（移植自 SummaryService） ================= */
+async function generatePeriodicSummary() {
+  const recent = messages.slice(-100);
+  if (!recent.length) throw new Error("对话数量太少，不足以生成总结");
+  const convText = recent.map(m => (m.isUser ? "用户" : "AI") + ": " + m.content).join("\n");
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const dateStr = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  const prompt = "你是一个专业的个人成长记录助手。请根据以下最近 7 天的对话内容，生成一份结构化的周期性总结。\n总结应包含：\n1. 用户近期关注的主题和焦点\n2. 用户新透露的个人信息、技能、兴趣、目标\n3. 用户的情绪或沟通风格变化\n4. 一份适合作为 Markdown 文档的总结文本（标题为“周期总结 - " + dateStr + "”）\n\n请输出 Markdown 格式的总结。\n\n对话内容：\n" + convText;
+  const reply = await deepSeekChat([
+    { role: "system", content: "你是一个专业的总结助手，只输出 Markdown 格式的总结。" },
+    { role: "user", content: prompt }
+  ]);
+  const name = "周期总结_" + dateStr + ".md";
+  summaries.unshift({ name: name, content: reply, date: now.toISOString() });
+  await saveSummaries();
+  return name;
+}
+
+/* ================= 备份与恢复（移植自 BackupSettingsView，格式与原版兼容） ================= */
+function exportBackupData() {
+  const dict = {};
+  const strKeys = ["agentName", "agentExperience", "agentSoul", "agentSkills",
+    "knowledge_identity", "knowledge_soul", "knowledge_user",
+    "knowledge_memory", "knowledge_skills", "knowledge_growth_log",
+    "selectedModel", "enableSearch"];
+  const mapKey = {
+    agentName: KEYS.agentName, agentExperience: KEYS.agentExperience,
+    agentSoul: KEYS.agentSoul, agentSkills: KEYS.agentSkills,
+    knowledge_identity: KEYS.identity, knowledge_soul: KEYS.soul,
+    knowledge_user: KEYS.user, knowledge_memory: KEYS.memory,
+    knowledge_skills: KEYS.skills, selectedModel: KEYS.model,
+    enableSearch: KEYS.search, knowledge_growth_log: "cinde_knowledge_growth_log"
+  };
+  for (const k of strKeys) dict[k] = kget(mapKey[k]) || "";
+  // 对话以统一格式导出（与 saveMessages 一致，兼容 iOS 版导入）
+  dict["conversations"] = messages.map(m => ({ content: m.content, isUser: m.isUser, convId: m.convId || null }));
+  dict["convs"] = conversations; // 会话列表（v1.0.7，iOS 版导入时会忽略该键）
+  dict["memories"] = memories;
+  dict["rag_chunks"] = ragChunks;
+  dict["rag_metadata"] = ragMeta;
+  return JSON.stringify(dict, null, 2);
+}
+
+// 识别备份文件类型：全量备份对象 / 单独数据文件（数组）
+function detectBackupType(dict) {
+  if (Array.isArray(dict)) {
+    if (!dict.length) return "unknown";
+    const first = dict[0];
+    if (!first || typeof first !== "object") return "unknown";
+    if ("isUser" in first && "content" in first) return "conversations";   // messages.json
+    if ("content" in first && "date" in first) return "memories";          // memories.json
+    if ("fileName" in first && "chunkIndex" in first) return "rag_chunks"; // RAGData/chunks.json
+    if ("fileName" in first && "uploadDate" in first) return "rag_metadata"; // RAGData/metadata.json
+    return "unknown";
+  }
+  if (dict && typeof dict === "object") {
+    if ("conversations" in dict || "memories" in dict || "rag_chunks" in dict) return "full";
+  }
+  return "unknown";
+}
+
+const BACKUP_TYPE_NAMES = {
+  full: "Cinde 全量备份",
+  conversations: "聊天记录（messages.json）",
+  memories: "记忆（memories.json）",
+  rag_chunks: "RAG 文档分块（chunks.json）",
+  rag_metadata: "RAG 文档元数据（metadata.json）"
+};
+
+// 导入备份：支持全量备份对象，也支持单独的 memories.json / messages.json 等数组文件
+// 返回 { type, message, warnings[] }
+async function importBackupData(jsonText) {
+  let dict;
+  try {
+    dict = JSON.parse(jsonText);
+  } catch (e) {
+    throw new Error("文件格式不正确，请确认是有效的 JSON 备份文件");
+  }
+  const type = detectBackupType(dict);
+  if (type === "unknown") {
+    throw new Error("无法识别的备份格式：请导入 Cinde 全量备份、memories.json 或 messages.json 文件");
+  }
+
+  const warnings = [];
+
+  if (type !== "full") {
+    // ---- 单独数据文件：直接恢复对应数据 ----
+    if (type === "conversations") await storeSet(KEYS.messages, dict);
+    else if (type === "memories") await storeSet(KEYS.memories, dict);
+    else if (type === "rag_chunks") await storeSet(KEYS.ragChunks, dict);
+    else if (type === "rag_metadata") await storeSet(KEYS.ragMeta, dict);
+    await loadAll();
+    const count = Array.isArray(dict) ? dict.length : 0;
+    return { type, message: "已识别为「" + BACKUP_TYPE_NAMES[type] + "」，成功恢复 " + count + " 条数据。", warnings };
+  }
+
+  // ---- 全量备份 ----
+  const strKeys = ["agentName", "agentExperience", "agentSoul", "agentSkills",
+    "knowledge_identity", "knowledge_soul", "knowledge_user",
+    "knowledge_memory", "knowledge_skills", "knowledge_growth_log",
+    "selectedModel", "enableSearch"];
+  const mapKey = {
+    agentName: KEYS.agentName, agentExperience: KEYS.agentExperience,
+    agentSoul: KEYS.agentSoul, agentSkills: KEYS.agentSkills,
+    knowledge_identity: KEYS.identity, knowledge_soul: KEYS.soul,
+    knowledge_user: KEYS.user, knowledge_memory: KEYS.memory,
+    knowledge_skills: KEYS.skills, selectedModel: KEYS.model,
+    enableSearch: KEYS.search, knowledge_growth_log: "cinde_knowledge_growth_log"
+  };
+  for (const k of strKeys) {
+    if (typeof dict[k] === "string") kset(mapKey[k], dict[k]);
+  }
+  if (dict.conversations !== undefined) await storeSet(KEYS.messages, dict.conversations);
+  if (Array.isArray(dict.convs)) await storeSet(KEYS.conversations, dict.convs);
+  if (dict.memories !== undefined) await storeSet(KEYS.memories, dict.memories);
+  if (dict.rag_chunks !== undefined) await storeSet(KEYS.ragChunks, dict.rag_chunks);
+  if (dict.rag_metadata !== undefined) await storeSet(KEYS.ragMeta, dict.rag_metadata);
+
+  // iOS 版导出时 memories/conversations 可能因类型转换 bug 恒为空，给出警告
+  const memCount = Array.isArray(dict.memories) ? dict.memories.length : -1;
+  const convCount = Array.isArray(dict.conversations) ? dict.conversations.length : -1;
+  if (memCount === 0) warnings.push("备份中的「记忆」数据为空（iOS 版导出时可能未包含 memories.json 内容），如已另存 memories.json 文件，请直接导入该文件");
+  if (convCount === 0) warnings.push("备份中的「聊天记录」数据为空，如已另存 messages.json 文件，请直接导入该文件");
+
+  await loadAll();
+  return { type, message: "全量备份导入成功！聊天 " + (convCount >= 0 ? convCount : 0) + " 条、记忆 " + (memCount >= 0 ? memCount : 0) + " 条、文档 " + (Array.isArray(dict.rag_metadata) ? dict.rag_metadata.length : 0) + " 个。", warnings };
+}
+
+// 当前数据统计（用于备份页展示）
+function getDataStats() {
+  return {
+    messages: messages.length,
+    memories: memories.length,
+    docs: ragMeta.length
+  };
+}
+
+// 计算各类数据占用（UTF-8 字节），用于容量展示
+function sizeOfJson(v) {
+  try { return new Blob([JSON.stringify(v)]).size; } catch (e) { return 0; }
+}
+async function computeStorageUsage() {
+  const parts = [
+    { label: "聊天记录", bytes: sizeOfJson(messages) },
+    { label: "记忆", bytes: sizeOfJson(memories) },
+    { label: "知识文档", bytes: sizeOfJson(ragChunks) },
+    { label: "周期总结", bytes: sizeOfJson(summaries) },
+    { label: "开发日志", bytes: sizeOfJson(devLogs) }
+  ];
+  // 配置类小键（localStorage 剩余键，UTF-16 约 2 字节/字符）
+  let cfgBytes = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!BIG_KEYS.has(k) && k !== MIGRATE_FLAG && k !== "cinde_devlog_seeded") {
+      cfgBytes += (localStorage.getItem(k) || "").length * 2;
+    }
+  }
+  const total = parts.reduce((s, p) => s + p.bytes, 0) + cfgBytes;
+  const migrated = !!localStorage.getItem(MIGRATE_FLAG);
+  return { parts, cfgBytes, total, migrated };
+}
+
+/* ================= 开发日志（移植自 DevLogView） ================= */
+// 内置开发日志（首次使用时自动写入；后续版本自动补种，不覆盖用户手动添加的条目）
+const SEED_DEV_LOGS = [
+  {
+    version: "v1.0.9", date: "2026-08-30T00:00:00.000Z", title: "记忆治理与长会话压缩",
+    changes: [
+      "✨ 新增：自动提炼前先查重，高度相似自动合并进已有记忆，不再重复堆叠",
+      "✨ 新增：冲突检测（主题相同但观点相反时互相标记「⚠️ 冲突待核实」）",
+      "✨ 新增：记忆置信度分级（手动=高 / 自动=中 / 导入=低），低置信度检索时降权",
+      "✨ 新增：超长会话自动压缩（超 60 条时早期内容压成摘要，AI 不丢前文）",
+      "⚡ 优化：开发日志页改为「更新记录」，只读展示，移除手动添加"
+    ]
+  },
+  {
+    version: "v1.0.8", date: "2026-08-28T00:00:00.000Z", title: "记忆溯源",
+    changes: [
+      "✨ 新增：记忆标注来源对话（自动提炼的记忆可点击「来源对话」跳回原对话）",
+      "✨ 新增：溯源定位带橙色高亮，消息已删除时降级定位到会话",
+      "⚡ 优化：旧记忆与手动/导入记忆无来源时不显示链接，不受影响"
+    ]
+  },
+  {
+    version: "v1.0.7", date: "2026-08-28T00:00:00.000Z", title: "会话与消息操作",
+    changes: [
+      "✨ 新增：会话管理（新建/切换/重命名/删除，按主题分组，首条消息自动命名）",
+      "✨ 新增：历史消息全文搜索（输入关键词定位到对应对话并高亮）",
+      "✨ 新增：长按/右键消息 → 复制 / 删除 / 编辑重发 / 重新生成",
+      "✨ 新增：停止生成按钮（中断打字机并取消 API 请求，省 Token）",
+      "⚡ 优化：历史构建按当前会话隔离，旧数据自动归入默认会话"
+    ]
+  },
+  {
+    version: "v1.0.6", date: "2026-08-28T00:00:00.000Z", title: "记忆管理",
+    changes: [
+      "✨ 新增：记忆管理页面（查看/搜索/编辑/删除单条记忆）",
+      "✨ 新增：手动添加记忆（直接告诉 AI 要记住的事）",
+      "✨ 新增：来源与时间标注（自动提炼/手动/导入）",
+      "✨ 新增：相似记忆一键合并（重复记忆去重，释放注入名额）",
+      "⚡ 优化：记忆标签可编辑，参与检索加权"
+    ]
+  },
+  {
+    version: "v1.0.5", date: "2026-08-28T00:00:00.000Z", title: "大容量存储",
+    changes: [
+      "✨ 新增：IndexedDB 大容量存储（数据容量从 5MB 提升至 GB 级）",
+      "✨ 新增：旧数据自动迁移（打开页面即升级，无需手动操作）",
+      "✨ 新增：备份页容量统计与告警（真实占用/进度条/80% 警告）",
+      "🛡️ 优化：IndexedDB 不可用时自动回退 localStorage，数据不丢失"
+    ]
+  },
+  {
+    version: "v1.0.4", date: "2026-08-28T00:00:00.000Z", title: "时间概念",
+    changes: [
+      "✨ 新增：对话注入当前时间参数（日期、星期、时刻、时区）",
+      "✨ 新增：涉及相对时间的问题（如“最近两天”）以当前时间为基准",
+      "✨ 新增：联网搜索携带时间参数，搜索结果更贴合“现在”"
+    ]
+  },
+  {
+    version: "v1.0.3", date: "2026-08-28T00:00:00.000Z", title: "文档标签系统",
+    changes: [
+      "✨ 新增：文档标签系统（阶段一）",
+      "✨ 新增：AI 自动生成 3-5 个关键词标签",
+      "✨ 新增：支持用户手动编辑标签（增/删/改）",
+      "✨ 新增：支持 AI 重新生成标签",
+      "✨ 新增：标签检索加分",
+      "✨ 新增：RAG 检索时，匹配标签的文档获得额外加分",
+      "✨ 新增：标签匹配文档优先出现在检索结果中",
+      "⚡ 优化：批量导入支持（同时选择多个文档，逐个处理）",
+      "⚡ 优化：标签展示优化（修复竖排显示问题）",
+      "⚡ 优化：导入队列机制（处理完一个自动弹出下一个）",
+      "⚡ 优化：标签数量控制在 3-5 个",
+      "🐛 修复：修复批量导入多个文件时只导入 1 个的问题",
+      "🐛 修复：修复标签显示竖排的问题",
+      "🐛 修复：修复标签编辑器中取消操作后队列卡住的问题",
+      "📌 数据模型变更：DocumentMetadata 新增 tags: [String] 字段"
+    ]
+  },
+  {
+    version: "v1.0.2", date: "2026-08-26T00:00:00.000Z", title: "记忆与成长系统",
+    changes: [
+      "✨ 新增：用户画像系统（结构化存储核心属性）",
+      "✨ 新增：周期性总结（手动触发生成 MD 文件）",
+      "✨ 新增：成长日志结构化存储（memories.json）",
+      "✨ 新增：记忆检索式注入（按需获取相关记忆）",
+      "✨ 新增：全量备份（含聊天记录 + 记忆 + RAG 文档）",
+      "✨ 新增：统一知识检索服务（P3）",
+      "✨ 新增：开发日志结构化存储（按时间倒序）",
+      "⚡ 优化：精简系统提示（P2，按需注入，节省 Token）",
+      "⚡ 优化：废除 GrowthRecordService，迁移至 SummaryService",
+      "⚡ 优化：废除 EmbeddingService，切换至 TF-IDF 本地检索",
+      "⚡ 优化：知识库字段合并（删除 agentName、agentSoul、agentSkills 冗余）",
+      "⚡ 优化：删除用户画像模块（内容合并到知识库）",
+      "⚡ 优化：修复滚动定位问题",
+      "🐛 修复：打字机效果自动滚动到底部",
+      "🐛 修复：周期性总结无法查看问题"
+    ]
+  },
+  {
+    version: "v1.0.1", date: "2026-08-25T00:00:00.000Z", title: "个性化与知识库",
+    changes: [
+      "✨ 新增：智能体设定（名字、经历、灵魂、技能）",
+      "✨ 新增：知识库（身份、用户画像、记忆、技能）",
+      "✨ 新增：成长日志（AI 自动从对话中提炼新信息）",
+      "✨ 新增：本地 TF-IDF 检索（纯离线、零成本）",
+      "✨ 新增：文档导入管理（支持 .md 文件）",
+      "✨ 新增：顶部标题显示智能体名字（点击弹出设置）",
+      "✨ 新增：Mac Catalyst 适配（iOS 界面风格）",
+      "🐛 修复：消息气泡自动换行与自适应",
+      "🐛 修复：历史消息加载显示问题"
+    ]
+  },
+  {
+    version: "v1.0.0", date: "2026-08-24T00:00:00.000Z", title: "初始版本",
+    changes: [
+      "基于 DeepSeek API 的智能对话引擎",
+      "打字机效果（逐字输出）",
+      "对话历史持久化（退出 App 再打开记录仍在）",
+      "自适应高度输入框（自动换行、随内容增高）",
+      "点击空白区域收起键盘",
+      "API Key 安全存储（Keychain）",
+      "备份与恢复（导出/导入 JSON）",
+      "全屏长文本编辑",
+      "支持 iOS 模拟器与真机测试"
+    ]
+  }
+];
+
+// 版本号比较：a > b 返回 true（如 v1.0.4 > v1.0.3，v1.0.4 > 1）
+function versionGreater(a, b) {
+  const pa = String(a).replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+// 按日期倒序；日期相同时按版本号倒序（如 v1.0.4 排在 v1.0.3 前）
+function sortDevLogs() {
+  devLogs.sort((a, b) => {
+    const d = new Date(b.date) - new Date(a.date);
+    return d !== 0 ? d : (versionGreater(b.version, a.version) ? 1 : -1);
+  });
+}
+
+async function seedDevLogsIfNeeded() {
+  // 首次使用全量写入；之后只补种比已种子版本更新的内置日志（已删除的旧日志不会回来，手动日志不受影响）
+  const seeded = localStorage.getItem("cinde_devlog_seeded");
+  let newOnes = SEED_DEV_LOGS;
+  if (seeded) newOnes = SEED_DEV_LOGS.filter(e => versionGreater(e.version, seeded));
+  const known = new Set(devLogs.map(e => e.version));
+  newOnes = newOnes.filter(e => !known.has(e.version));
+  if (newOnes.length) {
+    devLogs.push(...newOnes.map(e => ({ id: uid(), version: e.version, date: e.date, title: e.title, changes: e.changes })));
+    sortDevLogs();
+    await saveDevLogs();
+  }
+  // 记录已种子到的最新版本（旧版存的是 "1"，所有 v1.x 都大于它，会走补种路径）
+  localStorage.setItem("cinde_devlog_seeded", SEED_DEV_LOGS[0].version);
+}
+
+/* ================= 路由与页面切换 ================= */
+const PAGES = ["chat", "convs", "settings", "memories", "knowledge", "summaries", "backup", "devlog", "models"];
+
+function showPage(name) {
+  for (const p of PAGES) $("page-" + p).classList.toggle("active", p === name);
+  const backBtns = document.querySelectorAll(".nav-back[data-back]");
+  backBtns.forEach(b => { b.style.display = name === "chat" ? "none" : "block"; });
+  if (name === "chat") scrollChatToBottom(false);
+  window.scrollTo(0, 0);
+}
+
+function goPage(name) {
+  location.hash = name;
+}
+
+window.addEventListener("hashchange", () => {
+  const name = location.hash.replace("#", "");
+  if (PAGES.includes(name)) {
+    showPage(name);
+    if (name === "convs") renderConvList(); // 进入会话页刷新列表与搜索
+    if (name === "backup") renderBackupStats(); // 进入备份页时刷新统计与容量（异步，无需 await）
+  }
+});
+
+/* ================= 聊天页 ================= */
+const chatEl = () => $("chat-messages");
+
+function scrollChatToBottom(smooth) {
+  const el = chatEl();
+  el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+}
+
+function renderChat() {
+  chatEl().innerHTML = "";
+  const list = messages.filter(m => m.convId === currentConvId);
+  for (const m of list) {
+    chatEl().appendChild(buildBubble(m));
+  }
+  scrollChatToBottom(false);
+}
+
+function buildBubble(m) {
+  const row = document.createElement("div");
+  row.className = "msg-row " + (m.isUser ? "user" : "ai");
+  row.dataset.id = m.id;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  if (m.isUser) {
+    bubble.textContent = m.displayedContent;
+  } else {
+    bubble.innerHTML = renderMarkdown(m.displayedContent);
+  }
+  row.appendChild(bubble);
+  bindMsgActions(row, m);
+  return row;
+}
+
+// 长按（移动端）/ 右键（桌面）弹出消息操作菜单：复制 / 编辑重发 / 重新生成 / 删除
+function bindMsgActions(row, m) {
+  let timer = null;
+  const start = () => {
+    timer = setTimeout(() => { timer = null; showMsgActions(m); }, 450);
+  };
+  const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  row.addEventListener("touchstart", start, { passive: true });
+  row.addEventListener("touchend", clear, { passive: true });
+  row.addEventListener("touchmove", clear, { passive: true });
+  row.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    clear();
+    showMsgActions(m);
+  });
+}
+
+function updateBubble(m) {
+  const row = chatEl().querySelector('.msg-row[data-id="' + m.id + '"]');
+  if (!row) return;
+  const bubble = row.querySelector(".bubble");
+  if (m.isUser) {
+    bubble.textContent = m.displayedContent;
+  } else {
+    bubble.innerHTML = renderMarkdown(m.displayedContent);
+  }
+}
+
+// 打字机效果（移植自 ChatView.startTypeWriter）；可被「停止生成」按钮中断
+let typewriterTimer = null;
+function startTypeWriter(index, fullText) {
+  if (index >= messages.length) return;
+  const chars = Array.from(fullText);
+  let cur = 0;
+  clearInterval(typewriterTimer);
+  stopGenVisible(true);
+  typewriterTimer = setInterval(() => {
+    if (cur < chars.length) {
+      messages[index].displayedContent += chars[cur];
+      cur++;
+      updateBubble(messages[index]);
+      scrollChatToBottom(true);
+    } else {
+      clearInterval(typewriterTimer);
+      typewriterTimer = null;
+      stopGenVisible(false);
+    }
+  }, 30);
+}
+
+function stopGenVisible(v) {
+  $("stop-bar").classList.toggle("seg-hidden", !v);
+}
+
+function formatMsgTime(dateStr) {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  const pad = n => String(n).padStart(2, "0");
+  return pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+/* ================= 发送消息（移植自 ChatView.sendMessage） ================= */
+let isWaiting = false;
+let genController = null; // 当前主回复请求的 AbortController，用于「停止生成」
+
+async function sendMessage() {
+  const input = $("chat-input");
+  const userMessage = input.value.trim();
+  if (!userMessage || isWaiting) return;
+  input.value = "";
+  autoResizeInput();
+  await sendUserMessage(userMessage, {});
+}
+
+// 统一发送入口：正常发送 / 编辑重发 / 重新生成都走这里
+// opts.alreadyAdded = true 时用户消息已在 messages 中（编辑重发/重新生成场景），不再重复入列
+async function sendUserMessage(userMessage, opts) {
+  if (!opts.alreadyAdded) {
+    // 1. 用户消息入列（归属当前会话）
+    const newUserMsg = { id: uid(), content: userMessage, displayedContent: userMessage, isUser: true, convId: currentConvId };
+    messages.push(newUserMsg);
+    await saveMessages();
+    touchConversation(currentConvId, userMessage);
+    chatEl().appendChild(buildBubble(newUserMsg));
+    scrollChatToBottom(true);
+  }
+  isWaiting = true;
+  updateSendBtn();
+  stopGenVisible(true);
+  genController = new AbortController();
+  const signal = genController.signal;
+  const history = await buildSendContext(userMessage);
+
+  // 6. 调用 API（体验模式：未配置 Key 时返回模拟回复）
+  try {
+    let reply;
+    if (isMockMode()) {
+      await sleep(1200);
+      if (signal.aborted) return; // 用户已停止，静默退出（状态已由 stopGeneration 复位）
+      reply = mockReply(userMessage);
+    } else {
+      reply = await deepSeekChat(history, signal);
+    }
+    const newAiMsg = { id: uid(), content: reply, displayedContent: "", isUser: false, convId: currentConvId };
+    messages.push(newAiMsg);
+    await saveMessages();
+    const index = messages.length - 1;
+    chatEl().appendChild(buildBubble(newAiMsg));
+    startTypeWriter(index, reply);
+    // 成长总结：记录来源（会话 + 触发消息），供记忆管理页溯源跳转（v1.0.8）
+    performGrowthSummary(history, currentConvId, newAiMsg.id);
+    // 滚动摘要（v1.0.9）：长会话异步压缩，不阻塞回复
+    maybeSummarizeConversation(currentConvId);
+  } catch (e) {
+    if (e && e.name === "AbortError") return; // 用户主动停止：不报错
+    const errMsg = "抱歉，发生了错误：" + e.message;
+    const errMsgObj = { id: uid(), content: errMsg, displayedContent: errMsg, isUser: false, convId: currentConvId };
+    messages.push(errMsgObj);
+    await saveMessages();
+    chatEl().appendChild(buildBubble(errMsgObj));
+    scrollChatToBottom(true);
+    toast(e.message, true);
+  }
+  isWaiting = false;
+  genController = null;
+  updateSendBtn();
+  stopGenVisible(false);
+  scrollChatToBottom(true);
+}
+
+// 构建本次请求的系统提示与历史（抽取自原 sendMessage，供发送/重发复用）
+async function buildSendContext(userMessage) {
+  // 2. 构建系统提示（当前时间参数 + 知识库设定 + 用户画像）
+  let systemPrompt = "你是一个与我对话的智能助手。\n";
+  // 注入当前时间参数：AI 问话时知道"现在"，涉及相对时间（最近两天等）以此为基准
+  systemPrompt += "【当前时间】" + currentTimeInfo() + "\n";
+  systemPrompt += "涉及时间相关的问题（如最近发生的事、赛程、新闻、天气）时，以当前时间为基准判断，必要时联网搜索获取最新信息。\n";
+  const identity = kget(KEYS.identity);
+  const soul = kget(KEYS.soul);
+  const skills = kget(KEYS.skills);
+  const userProfile = kget(KEYS.user);
+  const experience = kget(KEYS.agentExperience);
+  const milestones = kget(KEYS.memory);
+  if (identity) systemPrompt += "我的身份是：" + identity + "\n";
+  if (experience) systemPrompt += "我的个人经历：" + experience + "\n";
+  if (soul) systemPrompt += "我的灵魂/性格：" + soul + "\n";
+  if (skills) systemPrompt += "我的技能：" + skills + "\n";
+  if (userProfile) systemPrompt += "我的用户画像：" + userProfile + "\n";
+  if (milestones) systemPrompt += "【人生里程碑】" + milestones + "\n";
+
+  // 3. 链接抓取（失败静默降级）
+  const url = extractURL(userMessage);
+  if (url) {
+    try {
+      const content = await readWebPage(url);
+      if (content) systemPrompt += "\n【用户分享的网页内容】\n" + content + "\n";
+    } catch (e) { console.warn("网页抓取失败:", e.message); }
+  }
+
+  // 4. 统一知识检索（记忆优先注入，文档次之）
+  try {
+    const kn = await retrieveKnowledge(userMessage, 4);
+    const parts = [];
+    if (kn.memories.length) parts.push("【🧠 记忆】\n" + kn.memories.map(m => m.content).join("\n"));
+    if (kn.docs.length) parts.push("【📄 文档】\n" + kn.docs.join("\n\n"));
+    if (parts.length) systemPrompt += "\n【相关知识】\n" + parts.join("\n\n") + "\n";
+  } catch (e) { console.warn("知识检索失败:", e.message); }
+
+  systemPrompt += "请在所有回复中参考这些信息，让我感到你在真正了解我。";
+
+  // 5. 会话早期摘要（滚动压缩 v1.0.9）：超长会话的前文以摘要形式注入，AI 不丢前文
+  const conv = conversations.find(c => c.id === currentConvId);
+  if (conv && conv.summary) systemPrompt += "【本会话早期内容摘要】" + conv.summary + "\n";
+  // 6. 构建历史（当前会话最近 20 条）
+  const history = [{ role: "system", content: systemPrompt }];
+  const convMsgs = messages.filter(m => m.convId === currentConvId);
+  for (const m of convMsgs.slice(-20)) {
+    history.push({ role: m.isUser ? "user" : "assistant", content: m.content });
+  }
+  return history;
+}
+
+// 停止生成：中断打字机 + 取消未完成的 API 请求（省 Token，答非所问时不用等完）
+function stopGeneration() {
+  clearInterval(typewriterTimer);
+  typewriterTimer = null;
+  if (genController) {
+    try { genController.abort(); } catch (e) { /* 忽略 */ }
+    genController = null;
+  }
+  // 若打字机尚未打完，立即补全当前消息，避免留下半截
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.isUser || m.convId !== currentConvId) continue;
+    if (m.displayedContent !== m.content) {
+      m.displayedContent = m.content;
+      updateBubble(m);
+    }
+    break;
+  }
+  isWaiting = false;
+  updateSendBtn();
+  stopGenVisible(false);
+  scrollChatToBottom(true);
+  toast("已停止生成");
+}
+
+/* ================= 消息操作（长按/右键菜单） ================= */
+function showMsgActions(m) {
+  const box = $("msg-actions");
+  box.innerHTML = "";
+  // 复制（所有消息）
+  addActionBtn(box, "📋 复制", () => copyText(m.content), false);
+  // 用户消息：编辑重发；AI 消息：重新生成
+  if (m.isUser) {
+    addActionBtn(box, "✏️ 编辑重发", () => openMsgEdit(m.id), false);
+  } else {
+    addActionBtn(box, "🔄 重新生成", () => regenerateMessage(m.id), false);
+  }
+  addActionBtn(box, "🗑 删除", () => deleteMessage(m.id), true);
+  addActionBtn(box, "取消", () => $("modal-msg-actions").classList.remove("show"), false, true);
+  $("modal-msg-actions").classList.add("show");
+}
+
+function addActionBtn(box, label, cb, danger, muted) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  if (danger) b.classList.add("danger");
+  if (muted) b.classList.add("cancel");
+  b.addEventListener("click", () => {
+    $("modal-msg-actions").classList.remove("show");
+    cb();
+  });
+  box.appendChild(b);
+}
+$("modal-msg-actions").addEventListener("click", (e) => {
+  if (e.target === $("modal-msg-actions")) $("modal-msg-actions").classList.remove("show");
+});
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // file:// 等环境下 clipboard API 受限，降级为隐藏 textarea
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  toast("已复制到剪贴板");
+}
+
+function deleteMessage(id) {
+  showConfirm("删除消息", "确定删除这条消息吗？此操作不可恢复。", async () => {
+    messages = messages.filter(m => m.id !== id);
+    await saveMessages();
+    renderChat();
+    toast("已删除");
+  });
+}
+
+// 编辑重发：修改用户消息内容，删除其后的消息，重新走发送流程
+function openMsgEdit(id) {
+  const m = messages.find(x => x.id === id);
+  if (!m) return;
+  msgEditId = id;
+  $("me-edit-content").value = m.content;
+  $("modal-msg-edit").classList.add("show");
+  setTimeout(() => $("me-edit-content").focus(), 100);
+}
+let msgEditId = null;
+$("me-edit-cancel").addEventListener("click", () => $("modal-msg-edit").classList.remove("show"));
+$("me-edit-save").addEventListener("click", async () => {
+  const text = $("me-edit-content").value.trim();
+  const id = msgEditId;
+  $("modal-msg-edit").classList.remove("show");
+  if (!text || !id) return;
+  const idx = messages.findIndex(m => m.id === id);
+  if (idx < 0) return;
+  if (isWaiting) { toast("请先停止当前生成", true); return; }
+  messages[idx].content = text;
+  messages[idx].displayedContent = text;
+  messages = messages.slice(0, idx + 1); // 删除该条之后的所有消息（含 AI 回复）
+  await saveMessages();
+  renderChat();
+  await sendUserMessage(text, { alreadyAdded: true });
+  toast("已编辑并重新发送");
+});
+
+// 重新生成：删除目标 AI 回复及其后的消息，用前一条用户消息重新请求
+async function regenerateMessage(aiId) {
+  if (isWaiting) { toast("请先停止当前生成", true); return; }
+  const idx = messages.findIndex(m => m.id === aiId);
+  if (idx < 0) return;
+  let uIdx = -1;
+  for (let i = idx - 1; i >= 0; i--) {
+    if (messages[i].isUser) { uIdx = i; break; }
+  }
+  if (uIdx < 0) { toast("没有可重新生成的用户消息", true); return; }
+  const userText = messages[uIdx].content;
+  messages = messages.slice(0, uIdx + 1); // 保留到该用户消息（含）
+  await saveMessages();
+  renderChat();
+  await sendUserMessage(userText, { alreadyAdded: true });
+}
+
+/* ================= 会话列表页 ================= */
+function convMsgCount(convId) {
+  return messages.filter(m => m.convId === convId).length;
+}
+function formatConvTime(dateStr) {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  if (d.toDateString() === now.toDateString()) return "今天 " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return "昨天 " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+}
+
+function renderConvList() {
+  const list = $("conv-list");
+  const kw = $("conv-search").value.trim();
+  if (kw) { renderConvSearch(kw); return; }
+  list.innerHTML = "";
+  const sorted = [...conversations].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  for (const c of sorted) {
+    const item = document.createElement("div");
+    item.className = "conv-item" + (c.id === currentConvId ? " active" : "");
+    item.innerHTML =
+      '<div class="conv-main">' +
+        '<div class="conv-title">' + escapeHtml(c.title) + '</div>' +
+        '<div class="conv-meta">' + convMsgCount(c.id) + " 条消息 · " + formatConvTime(c.updatedAt) + '</div>' +
+      '</div>' +
+      '<div class="conv-ops">' +
+        '<button data-op="rename" title="重命名">✏️</button>' +
+        '<button data-op="delete" title="删除">🗑</button>' +
+      '</div>';
+    item.querySelector(".conv-main").addEventListener("click", () => switchConversation(c.id));
+    item.querySelector('[data-op="rename"]').addEventListener("click", (e) => { e.stopPropagation(); openConvRename(c.id, c.title); });
+    item.querySelector('[data-op="delete"]').addEventListener("click", (e) => { e.stopPropagation(); deleteConversation(c.id); });
+    list.appendChild(item);
+  }
+  if (!sorted.length) list.innerHTML = '<div class="empty-tip">暂无会话，点击右上角「＋ 新建」开始</div>';
+}
+
+// 重命名会话
+let convRenameId = null;
+function openConvRename(id, title) {
+  convRenameId = id;
+  $("cr-title-input").value = title;
+  $("modal-conv-rename").classList.add("show");
+  setTimeout(() => $("cr-title-input").focus(), 100);
+}
+$("cr-cancel").addEventListener("click", () => $("modal-conv-rename").classList.remove("show"));
+$("cr-save").addEventListener("click", () => {
+  const title = $("cr-title-input").value;
+  $("modal-conv-rename").classList.remove("show");
+  if (convRenameId) renameConversation(convRenameId, title);
+});
+$("cr-title-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("cr-save").click(); }
+});
+
+/* ================= 历史消息搜索 ================= */
+function renderConvSearch(kw) {
+  const list = $("conv-list");
+  const lower = kw.toLowerCase();
+  const hits = messages.filter(m => m.content && m.content.toLowerCase().includes(lower));
+  list.innerHTML = "";
+  if (!hits.length) {
+    list.innerHTML = '<div class="empty-tip">没有找到包含「' + escapeHtml(kw) + '」的消息</div>';
+    return;
+  }
+  for (const m of hits.slice(0, 100)) {
+    const conv = conversations.find(c => c.id === m.convId);
+    const item = document.createElement("div");
+    item.className = "conv-item hit";
+    const preview = m.content.length > 60 ? m.content.slice(0, 60) + "…" : m.content;
+    item.innerHTML =
+      '<div class="conv-main">' +
+        '<div class="conv-hit-preview">' + escapeHtml(preview) + '</div>' +
+        '<div class="conv-meta">' + (m.isUser ? "我" : "AI") + " · " + formatConvTime(conv ? conv.updatedAt : new Date().toISOString()) + '</div>' +
+      '</div>';
+    item.querySelector(".conv-main").addEventListener("click", () => openSearchHit(m.id));
+    list.appendChild(item);
+  }
+  list.insertAdjacentHTML("afterbegin", '<div class="hint" style="padding:10px 14px;">找到 ' + hits.length + ' 条相关消息（显示前 100 条）</div>');
+}
+
+// 从搜索结果跳转到对应会话并高亮定位该消息
+function openSearchHit(msgId) {
+  const m = messages.find(x => x.id === msgId);
+  if (!m) return;
+  currentConvId = m.convId;
+  renderChat();
+  goPage("chat");
+  setTimeout(() => {
+    const row = chatEl().querySelector('.msg-row[data-id="' + msgId + '"]');
+    if (row) {
+      row.scrollIntoView({ block: "center" });
+      row.classList.add("flash-highlight");
+      setTimeout(() => row.classList.remove("flash-highlight"), 2200);
+    } else {
+      scrollChatToBottom(false);
+    }
+  }, 60);
+}
+
+function updateSendBtn() {
+  const input = $("chat-input");
+  const btn = $("send-btn");
+  btn.disabled = !input.value.trim() || isWaiting;
+  btn.innerHTML = isWaiting
+    ? '<span class="spinner" style="border-color:rgba(255,255,255,0.4);border-top-color:#fff"></span>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4z"/></svg>';
+}
+
+function autoResizeInput() {
+  const input = $("chat-input");
+  input.style.height = "auto";
+  const h = Math.max(40, Math.min(120, input.scrollHeight));
+  input.style.height = h + "px";
+}
+
+function updateChatTitle() {
+  const name = kget(KEYS.agentName) || "AI 助手";
+  $("chat-title-btn").textContent = name;
+}
+/* ================= 确认对话框 ================= */
+let confirmCallback = null;
+function showConfirm(title, message, cb) {
+  $("cf-title").textContent = title;
+  $("cf-message").textContent = message;
+  confirmCallback = cb;
+  $("modal-confirm").classList.add("show");
+}
+$("cf-cancel").addEventListener("click", () => {
+  $("modal-confirm").classList.remove("show");
+  confirmCallback = null;
+});
+$("cf-ok").addEventListener("click", () => {
+  $("modal-confirm").classList.remove("show");
+  if (confirmCallback) { const cb = confirmCallback; confirmCallback = null; cb(); }
+});
+
+/* ================= 设置页（API Key） ================= */
+function loadApiKeyInput() {
+  $("api-key-input").value = kget(KEYS.apiKey);
+  $("mock-mode-tip").classList.toggle("seg-hidden", !!kget(KEYS.apiKey));
+}
+$("save-key-btn").addEventListener("click", () => {
+  const key = $("api-key-input").value.trim();
+  if (!key) { toast("请输入 API Key", true); return; }
+  kset(KEYS.apiKey, key);
+  loadApiKeyInput();
+  toast("✅ Key 已安全保存！");
+});
+$("clear-key-btn").addEventListener("click", () => {
+  showConfirm("清除 API Key", "确定清除已保存的 API Key 吗？", () => {
+    kdel(KEYS.apiKey);
+    $("api-key-input").value = "";
+    loadApiKeyInput();
+    toast("已清除 API Key");
+  });
+});
+
+/* ================= 知识中心 · 设定 ================= */
+const KS_FIELDS = [
+  { key: KEYS.agentName, el: "ks-agent-name" },
+  { key: KEYS.identity, el: "ks-identity" },
+  { key: KEYS.soul, el: "ks-soul" },
+  { key: KEYS.user, el: "ks-user" },
+  { key: KEYS.memory, el: "ks-memory" },
+  { key: KEYS.skills, el: "ks-skills" }
+];
+const FS_TITLES = {
+  identity: "编辑身份", soul: "编辑灵魂", user: "编辑用户画像",
+  memory: "编辑人生里程碑", skills: "编辑技能"
+};
+
+function loadKnowledgeSettings() {
+  for (const f of KS_FIELDS) $(f.el).value = kget(f.key);
+}
+function bindKnowledgeSettings() {
+  for (const f of KS_FIELDS) {
+    $(f.el).addEventListener("input", () => {
+      kset(f.key, $(f.el).value);
+      updateChatTitle();
+    });
+  }
+}
+
+// 清空成长日志 / 清空知识库
+$("clear-growth-log-btn").addEventListener("click", () => {
+  showConfirm("清空成长日志", "这将清除所有自动生成的成长记录，但不会影响「人生里程碑」和「记忆管理」里手动输入的内容。", () => {
+    kdel("cinde_knowledge_growth_log");
+    toast("成长日志已清空");
+  });
+});
+$("reset-knowledge-btn").addEventListener("click", () => {
+  showConfirm("清空知识库", "这将清除所有已保存的身份、灵魂、人生里程碑、技能和成长日志。", () => {
+    for (const f of KS_FIELDS) { kdel(f.key); $(f.el).value = ""; }
+    kdel("cinde_knowledge_growth_log");
+    updateChatTitle();
+    toast("知识库已清空");
+  });
+});
+
+/* ================= 全屏编辑 ================= */
+let fsTargetKey = null;
+document.querySelectorAll("[data-fullscreen]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const field = btn.dataset.fullscreen;
+    fsTargetKey = { identity: KEYS.identity, soul: KEYS.soul, user: KEYS.user, memory: KEYS.memory, skills: KEYS.skills }[field];
+    $("fs-title").textContent = FS_TITLES[field];
+    $("fs-textarea").value = kget(fsTargetKey);
+    $("modal-fullscreen").classList.add("show");
+  });
+});
+$("fs-cancel").addEventListener("click", () => $("modal-fullscreen").classList.remove("show"));
+$("fs-done").addEventListener("click", () => {
+  if (fsTargetKey) {
+    kset(fsTargetKey, $("fs-textarea").value);
+    loadKnowledgeSettings();
+  }
+  $("modal-fullscreen").classList.remove("show");
+});
+
+/* ================= 知识中心 · 文档库 ================= */
+let pendingFiles = [];      // [{name, content}]
+let currentFileIndex = 0;
+let editingTags = [];
+
+function renderDocList() {
+  const list = $("doc-list");
+  if (!ragMeta.length) {
+    list.innerHTML = '<div class="empty-tip">还没有导入任何文档</div>';
+    return;
+  }
+  list.innerHTML = "";
+  for (const m of ragMeta.slice().reverse()) {
+    const item = document.createElement("div");
+    item.className = "doc-item";
+    const tagsHtml = (m.tags && m.tags.length)
+      ? '<div class="doc-tags">' + m.tags.map(t => "<span>" + escapeHtml(t) + "</span>").join("") + "</div>"
+      : "";
+    item.innerHTML = '<span class="doc-icon">📄</span><div style="flex:1;min-width:0"><div class="doc-name">' + escapeHtml(m.fileName) + '</div>' + tagsHtml + '</div><button class="doc-del" data-del="' + escapeHtml(m.fileName) + '">删除</button>';
+    list.appendChild(item);
+  }
+  list.querySelectorAll(".doc-del").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const name = btn.dataset.del;
+      showConfirm("删除文档", "确定删除文档「" + name + "」吗？", async () => {
+        await deleteDocument(name);
+        renderDocList();
+        toast("已删除 " + name);
+      });
+    });
+  });
+}
+
+$("import-docs-btn").addEventListener("click", () => $("doc-file-input").click());
+$("doc-file-input").addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  if (!files.length) return;
+  pendingFiles = [];
+  let readCount = 0;
+  for (const f of files) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingFiles.push({ name: f.name, content: String(reader.result || "") });
+      readCount++;
+      if (readCount === files.length) processNextFile();
+    };
+    reader.onerror = () => {
+      readCount++;
+      if (readCount === files.length) processNextFile();
+    };
+    reader.readAsText(f, "utf-8");
+  }
+});
+
+function processNextFile() {
+  if (currentFileIndex >= pendingFiles.length) {
+    pendingFiles = [];
+    currentFileIndex = 0;
+    toast("✅ 全部文档导入完成");
+    renderDocList();
+    return;
+  }
+  const file = pendingFiles[currentFileIndex];
+  $("tag-file-name").textContent = "📄 " + file.name + "（建议 3-5 个标签，用于分类和检索）";
+  editingTags = [];
+  renderTags();
+  $("tag-loading").classList.remove("seg-hidden");
+  $("tag-confirm").disabled = true;
+  $("modal-tags").classList.add("show");
+  // AI 自动生成标签
+  generateTags(file.content).then(tags => {
+    editingTags = tags;
+    renderTags();
+    $("tag-loading").classList.add("seg-hidden");
+    $("tag-confirm").disabled = false;
+  }).catch(err => {
+    $("tag-loading").classList.add("seg-hidden");
+    $("tag-confirm").disabled = false;
+    toast("AI 标签生成失败：" + err.message, true);
+  });
+}
+
+function renderTags() {
+  const wrap = $("tag-list");
+  if (!editingTags.length) {
+    wrap.innerHTML = '<span class="hint">暂无标签，请手动添加或点击「AI 重新生成标签」</span>';
+  } else {
+    wrap.innerHTML = "";
+    for (const t of editingTags) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.innerHTML = escapeHtml(t) + '<span class="tag-x">✕</span>';
+      tag.querySelector(".tag-x").addEventListener("click", () => {
+        editingTags = editingTags.filter(x => x !== t);
+        renderTags();
+      });
+      wrap.appendChild(tag);
+    }
+  }
+}
+
+$("tag-add-btn").addEventListener("click", () => {
+  const input = $("tag-new-input");
+  const parts = input.value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+  for (const p of parts) {
+    if (!editingTags.includes(p)) editingTags.push(p);
+  }
+  input.value = "";
+  renderTags();
+});
+$("tag-regenerate").addEventListener("click", async () => {
+  if (currentFileIndex >= pendingFiles.length) return;
+  $("tag-loading").classList.remove("seg-hidden");
+  try {
+    editingTags = await generateTags(pendingFiles[currentFileIndex].content);
+    renderTags();
+  } catch (e) {
+    toast("AI 标签生成失败：" + e.message, true);
+  }
+  $("tag-loading").classList.add("seg-hidden");
+});
+$("tag-cancel").addEventListener("click", () => {
+  $("modal-tags").classList.remove("show");
+  currentFileIndex++;
+  processNextFile();
+});
+$("tag-confirm").addEventListener("click", async () => {
+  const file = pendingFiles[currentFileIndex];
+  await importDocument(file.name, file.content, editingTags);
+  $("modal-tags").classList.remove("show");
+  currentFileIndex++;
+  processNextFile();
+});
+
+/* ================= 知识中心 Tab 切换 ================= */
+document.querySelectorAll("[data-ktab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.ktab;
+    document.querySelectorAll("[data-ktab]").forEach(b => b.classList.toggle("active", b === btn));
+    $("ktab-settings").classList.toggle("seg-hidden", tab !== "settings");
+    $("ktab-documents").classList.toggle("seg-hidden", tab !== "documents");
+  });
+});
+
+/* ================= 模型与搜索 ================= */
+// 旧模型名迁移：deepseek-chat / deepseek-reasoner 已于 2026-07-24 停用（官方更新日志）
+function migrateModelName() {
+  const m = kget(KEYS.model);
+  let next = m;
+  if (!m) next = "deepseek-v4-flash";
+  else if (m === "deepseek-chat") next = "deepseek-v4-flash";
+  else if (m === "deepseek-reasoner") next = "deepseek-v4-pro";
+  if (next !== m) kset(KEYS.model, next);
+  return next;
+}
+function loadModelSettings() {
+  const model = migrateModelName();
+  document.querySelectorAll('input[name="model"]').forEach(r => {
+    r.checked = r.value === model;
+  });
+  $("search-switch").classList.toggle("on", kget(KEYS.search) === "true");
+  updateModelHint();
+}
+function updateModelHint() {
+  const model = kget(KEYS.model) || "deepseek-v4-flash";
+  const names = { "deepseek-v4-flash": "DeepSeek V4 Flash（标准对话）", "deepseek-v4-pro": "DeepSeek V4 Pro（深度思考）" };
+  $("model-current").textContent = "当前选择：" + (names[model] || model) + "　|　搜索功能：" + (kget(KEYS.search) === "true" ? "已开启" : "已关闭");
+}
+document.querySelectorAll('input[name="model"]').forEach(r => {
+  r.addEventListener("change", () => {
+    if (r.checked) { kset(KEYS.model, r.value); updateModelHint(); }
+  });
+});
+$("search-switch").addEventListener("click", () => {
+  const on = kget(KEYS.search) !== "true";
+  kset(KEYS.search, on ? "true" : "false");
+  $("search-switch").classList.toggle("on", on);
+  updateModelHint();
+});
+
+/* ================= 周期性总结 ================= */
+function renderSummaries() {
+  const list = $("summary-list");
+  if (!summaries.length) {
+    list.innerHTML = '<div class="empty-tip">还没有生成任何总结</div>';
+    return;
+  }
+  list.innerHTML = "";
+  for (const s of summaries) {
+    const item = document.createElement("div");
+    item.style.display = "flex";
+    item.style.alignItems = "center";
+    item.innerHTML = '<button class="summary-item" style="flex:1">' + escapeHtml(s.name) + '</button><button class="doc-del" data-del style="padding:4px 12px;color:var(--danger);font-size:13px">删除</button>';
+    item.querySelector(".summary-item").addEventListener("click", () => {
+      $("sm-content").textContent = s.content;
+      $("modal-summary").classList.add("show");
+    });
+    item.querySelector(".doc-del").addEventListener("click", () => {
+      summaries = summaries.filter(x => x.name !== s.name);
+      saveSummaries();
+      renderSummaries();
+    });
+    list.appendChild(item);
+  }
+}
+$("sm-close").addEventListener("click", () => $("modal-summary").classList.remove("show"));
+$("gen-summary-btn").addEventListener("click", async () => {
+  const btn = $("gen-summary-btn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>&nbsp;生成中…';
+  try {
+    const name = await generatePeriodicSummary();
+    toast("✅ 总结已生成：" + name);
+    renderSummaries();
+  } catch (e) {
+    toast("❌ 生成失败：" + e.message, true);
+  }
+  btn.disabled = false;
+  btn.innerHTML = "📝 立即生成周期总结";
+});
+
+/* ================= 备份与恢复 ================= */
+$("export-backup-btn").addEventListener("click", () => {
+  try {
+    const json = exportBackupData();
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const stamp = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "_" + pad(now.getHours()) + "-" + pad(now.getMinutes()) + "-" + pad(now.getSeconds());
+    downloadFile("Cinde_FullBackup_" + stamp + ".json", json, "application/json");
+    toast("✅ 全量备份导出成功！");
+  } catch (e) {
+    toast("❌ 导出失败：" + e.message, true);
+  }
+});
+$("import-backup-btn").addEventListener("click", () => $("backup-file-input").click());
+$("backup-file-input").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const result = await importBackupData(await file.text());
+    await refreshAllViews();
+    await renderBackupStats();
+    // 显示导入报告
+    $("import-result-msg").textContent = "✅ " + result.message;
+    const warnEl = $("import-result-warn");
+    if (result.warnings && result.warnings.length) {
+      warnEl.style.display = "block";
+      warnEl.textContent = "⚠️ " + result.warnings.join("\n⚠️ ");
+    } else {
+      warnEl.style.display = "none";
+    }
+    $("import-result-box").classList.remove("seg-hidden");
+    toast("✅ 导入成功：" + result.message);
+  } catch (err) {
+    toast("❌ 导入失败：" + err.message, true);
+  }
+});
+
+// 备份页数据统计
+async function renderBackupStats() {
+  const s = getDataStats();
+  $("stat-messages").textContent = s.messages + " 条";
+  $("stat-memories").textContent = s.memories + " 条";
+  $("stat-docs").textContent = s.docs + " 个";
+  try {
+    const u = await computeStorageUsage();
+    const mb = (u.total / 1048576).toFixed(2);
+    const LIMIT = 5 * 1048576; // 5MB 参考上限（IndexedDB 迁移后不再受限，仅作展示）
+    const pct = Math.min(100, (u.total / LIMIT) * 100);
+    $("stat-storage").textContent = mb + " MB";
+    if (u.migrated) {
+      // 已迁移：绿色标识，无硬上限
+      $("storage-bar-wrap").classList.add("seg-hidden");
+      $("storage-tip").innerHTML = '✅ 已启用 <b>IndexedDB 大容量存储</b>，不再受 5MB 限制（当前已用 ' + mb + ' MB）';
+      $("storage-tip").style.color = "var(--green)";
+    } else {
+      // 未迁移：显示 5MB 进度条与警告
+      $("storage-bar-wrap").classList.remove("seg-hidden");
+      $("storage-bar").style.width = pct + "%";
+      $("storage-bar").style.background = pct >= 100 ? "var(--danger)" : (pct >= 80 ? "var(--orange)" : "var(--accent)");
+      const tip = $("storage-tip");
+      tip.style.color = "var(--secondary)";
+      if (pct >= 100) {
+        tip.innerHTML = '⚠️ <b style="color:var(--danger)">已达容量上限！</b>新数据可能无法保存，请立即导出备份';
+      } else if (pct >= 80) {
+        tip.innerHTML = '⚠️ <b style="color:var(--orange)">即将达到 5MB 上限</b>，建议立即导出备份，或刷新页面自动升级为 IndexedDB 大容量存储';
+      } else {
+        tip.innerHTML = '本地存储上限 5MB，占用超过 80% 时建议导出备份；刷新页面将自动升级为 IndexedDB 大容量存储';
+      }
+    }
+  } catch (e) {
+    console.warn("容量统计失败:", e.message);
+  }
+}
+
+/* ================= 开发日志 ================= */
+function renderDevLogs() {
+  const list = $("devlog-list");
+  if (!devLogs.length) {
+    list.innerHTML = '<div class="empty-tip">暂无更新记录</div>';
+    return;
+  }
+  list.innerHTML = "";
+  for (const entry of devLogs) {
+    const item = document.createElement("div");
+    item.style.padding = "12px 14px";
+    item.style.borderBottom = "0.5px solid var(--divider)";
+    const dateStr = entry.date ? new Date(entry.date).toISOString().slice(0, 10) : "";
+    item.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><strong>📱 ' + escapeHtml(entry.version) + '</strong><span style="font-size:12px;color:var(--secondary)">' + dateStr + '</span></div>' +
+      '<div style="font-size:13px;color:var(--secondary);margin-top:2px">' + escapeHtml(entry.title) + '</div>' +
+      '<div style="font-size:13px;margin-top:4px;color:var(--text)">' + entry.changes.map(c => "• " + escapeHtml(c)).join("<br>") + '</div>';
+    list.appendChild(item);
+  }
+}
+
+/* ================= 记忆管理 ================= */
+let memEditId = null;      // 正在编辑的记忆 id（null = 新建）
+let memMergeGroups = [];   // 待合并的分组 [{ members: [memory] }]
+
+function memSourceBadge(src) {
+  if (src === "对话") return '<span class="mem-src mem-src-auto">🤖 自动提炼</span>';
+  if (src === "手动") return '<span class="mem-src mem-src-manual">✍️ 手动</span>';
+  return '<span class="mem-src mem-src-import">📥 导入</span>';
+}
+
+function formatMemDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const pad = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+function renderMemories() {
+  const kw = ($("mem-search").value || "").trim().toLowerCase();
+  const list = $("mem-list");
+  $("mem-count").textContent = "共 " + memories.length + " 条记忆";
+  if (!memories.length) {
+    list.innerHTML = '<div class="empty-tip">还没有记忆。与 AI 多聊聊，它会自动提炼你的信息；也可以点上方「＋ 手动添加记忆」。</div>';
+    return;
+  }
+  const shown = memories
+    .filter(m => !kw || String(m.content).toLowerCase().includes(kw))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty-tip">没有匹配「' + escapeHtml(kw) + '」的记忆</div>';
+    return;
+  }
+  list.innerHTML = "";
+  for (const m of shown) {
+    const tagsHtml = (m.tags && m.tags.length)
+      ? '<div class="doc-tags">' + m.tags.map(t => "<span>" + escapeHtml(t) + "</span>").join("") + "</div>"
+      : "";
+    // 记忆溯源（v1.0.8）：自动提炼的记忆带来源链接，可跳回原对话定位高亮
+    const srcHtml = (m.srcConvId && m.srcMsgId)
+      ? '<button class="mem-src-link" data-src>↩ 来源对话</button>'
+      : "";
+    // 冲突标记（v1.0.9）：与另一条记忆主题相同但观点相反，待用户核实
+    const conflictHtml = m.conflictWith
+      ? '<span class="mem-src mem-src-conflict" title="与另一条记忆内容冲突，请核实后编辑修正">⚠️ 冲突待核实</span>'
+      : "";
+    const item = document.createElement("div");
+    item.style.padding = "12px 14px";
+    item.style.borderBottom = "0.5px solid var(--divider)";
+    item.innerHTML =
+      '<div style="font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word">' + escapeHtml(m.content) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">' +
+        '<span style="font-size:12px;color:var(--secondary)">🕐 ' + formatMemDate(m.date) + '</span>' +
+        memSourceBadge(m.source) + srcHtml + conflictHtml + tagsHtml +
+        '<span style="flex:1"></span>' +
+        '<button class="form-btn" data-edit style="width:auto;padding:4px 10px;font-size:12px;border:1px solid var(--divider);border-radius:8px;color:var(--accent)">编辑</button>' +
+        '<button class="form-btn" data-del style="width:auto;padding:4px 10px;font-size:12px;border:1px solid var(--divider);border-radius:8px;color:var(--danger)">删除</button>' +
+      '</div>';
+    item.querySelector("[data-edit]").addEventListener("click", () => openMemEdit(m.id));
+    item.querySelector("[data-del]").addEventListener("click", () => {
+      showConfirm("删除记忆", "确定删除这条记忆吗？删除后 AI 将不再记得它。", async () => {
+        memories = memories.filter(x => x.id !== m.id);
+        await saveMemories();
+        renderMemories();
+        toast("记忆已删除");
+      });
+    });
+    const srcBtn = item.querySelector("[data-src]");
+    if (srcBtn) srcBtn.addEventListener("click", () => openMemSource(m));
+    list.appendChild(item);
+  }
+}
+
+// 记忆溯源跳转：切到来源会话并定位高亮来源消息（复用搜索定位逻辑）
+function openMemSource(m) {
+  const conv = conversations.find(c => c.id === m.srcConvId);
+  if (!conv) {
+    toast("来源会话已被删除", true);
+    return;
+  }
+  currentConvId = m.srcConvId;
+  renderChat();
+  goPage("chat");
+  const msg = messages.find(x => x.id === m.srcMsgId);
+  setTimeout(() => {
+    const row = msg ? chatEl().querySelector('.msg-row[data-id="' + msg.id + '"]') : null;
+    if (row) {
+      row.scrollIntoView({ block: "center" });
+      row.classList.add("flash-highlight");
+      setTimeout(() => row.classList.remove("flash-highlight"), 2200);
+      toast("已定位到来源对话");
+    } else {
+      scrollChatToBottom(false);
+      toast("来源消息已被删除，已定位到该会话");
+    }
+  }, 60);
+}
+
+// 打开记忆编辑（id 为空 = 新建）
+function openMemEdit(id) {
+  memEditId = id;
+  const m = id ? memories.find(x => x.id === id) : null;
+  $("me-title").textContent = m ? "编辑记忆" : "添加记忆";
+  $("me-content").value = m ? m.content : "";
+  $("me-date").value = m ? new Date(m.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  $("me-tags").value = (m && m.tags && m.tags.length) ? m.tags.join(", ") : "";
+  $("modal-memory-edit").classList.add("show");
+}
+$("me-cancel").addEventListener("click", () => $("modal-memory-edit").classList.remove("show"));
+$("me-save").addEventListener("click", async () => {
+  const content = $("me-content").value.trim();
+  const dateVal = $("me-date").value;
+  const tags = $("me-tags").value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+  if (!content) { toast("记忆内容不能为空", true); return; }
+  const date = dateVal ? new Date(dateVal).toISOString() : new Date().toISOString();
+  if (memEditId) {
+    const m = memories.find(x => x.id === memEditId);
+    if (m) { m.content = content; m.date = date; m.tags = tags.length ? tags : null; m.confidence = "high"; }
+  } else {
+    memories.push({ id: uid(), content: content, date: date, source: "手动", tags: tags.length ? tags : null, confidence: "high" });
+  }
+  await saveMemories();
+  $("modal-memory-edit").classList.remove("show");
+  renderMemories();
+  toast(memEditId ? "✅ 记忆已更新" : "✅ 记忆已添加");
+});
+$("add-memory-btn").addEventListener("click", () => openMemEdit(null));
+$("mem-search").addEventListener("input", renderMemories);
+
+/* ---- 相似记忆检测与合并 ---- */
+// 相似度：分词集合的 Jaccard（以较小集合归一化，子集相似度 = 1，适合"重复提炼"场景）
+function memorySimilarity(a, b) {
+  const ta = new Set(tokenize(a)), tb = new Set(tokenize(b));
+  if (!ta.size || !tb.size) return 0;
+  let inter = 0;
+  for (const w of ta) if (tb.has(w)) inter++;
+  return inter / Math.min(ta.size, tb.size);
+}
+
+/* ---- 冲突检测（v1.0.9） ---- */
+// 极性词表：先扣减否定词（"不喜欢"含"喜欢"，需先移除再计肯定词），再计肯定词
+const POLAR_NEG = ["不喜欢", "讨厌", "不想", "不要", "反对", "拒绝", "不支持", "害怕", "排斥"];
+const POLAR_POS = ["喜欢", "想要", "愿意", "希望", "赞成", "同意", "支持", "爱"];
+
+function polarityOf(text) {
+  let p = 0;
+  let t = String(text);
+  for (const w of POLAR_NEG) { if (t.includes(w)) { p--; t = t.split(w).join(""); } }
+  for (const w of POLAR_POS) { if (t.includes(w)) p++; }
+  return p;
+}
+
+// 冲突 = 主题有共同词（>=2）且双方极性相反（如"喜欢天文" vs "不喜欢天文"）
+function detectConflict(a, b) {
+  const ta = new Set(tokenize(a)), tb = new Set(tokenize(b));
+  let common = 0;
+  for (const w of ta) if (tb.has(w)) common++;
+  if (common < 2) return false;
+  const pa = polarityOf(a), pb = polarityOf(b);
+  return pa !== 0 && pb !== 0 && (pa > 0) !== (pb > 0);
+}
+
+// 查找相似记忆分组（并查集，相似度 >= 阈值 的两两归并）
+function findSimilarGroups(threshold) {
+  const n = memories.length;
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const find = x => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  const pairs = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const s = memorySimilarity(memories[i].content, memories[j].content);
+      if (s >= threshold) pairs.push({ i, j, s });
+    }
+  }
+  pairs.sort((a, b) => b.s - a.s);
+  for (const p of pairs) {
+    const ri = find(p.i), rj = find(p.j);
+    if (ri !== rj) parent[rj] = ri;
+  }
+  const groups = new Map();
+  for (let i = 0; i < n; i++) {
+    const r = find(i);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(i);
+  }
+  return [...groups.values()]
+    .filter(g => g.length > 1)
+    .map(g => ({ members: g.map(i => memories[i]) }));
+}
+
+// 合并一组：保留最早一条（日期/id 不变），行级去重后追加其他条的新要点，标签合并
+function mergeMemoryGroup(group) {
+  const sorted = [...group].sort((a, b) => new Date(a.date) - new Date(b.date));
+  const base = sorted[0];
+  const lines = [];
+  for (const m of sorted) {
+    const parts = String(m.content).split(/\n+/).map(s => s.trim()).filter(Boolean);
+    for (const p of parts) {
+      if (!lines.some(l => l === p || memorySimilarity(l, p) > 0.85)) lines.push(p);
+    }
+  }
+  const tags = [...new Set(sorted.flatMap(m => m.tags || []))];
+  base.content = lines.join("\n");
+  if (tags.length) base.tags = tags;
+  return sorted.slice(1).map(m => m.id);
+}
+
+$("merge-memories-btn").addEventListener("click", () => {
+  const groups = findSimilarGroups(0.7);
+  if (!groups.length) { toast("没有发现相似记忆，记忆很干净 ✨"); return; }
+  memMergeGroups = groups;
+  const body = $("mm-body");
+  body.innerHTML = '<div class="hint" style="margin-bottom:10px;">以下分组的记忆内容高度相似（可能是多轮对话中反复提炼的），合并后保留最早日期与全部要点，释放注入名额。</div>';
+  let total = 0;
+  for (const g of groups) {
+    total += g.members.length;
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "border:0.5px solid var(--divider);border-radius:10px;padding:10px 12px;margin-bottom:8px;";
+    wrap.innerHTML =
+      '<div style="font-size:12px;color:var(--secondary);margin-bottom:6px">组内 ' + g.members.length + ' 条 → 合并为 1 条</div>' +
+      g.members.map(m => {
+        const c = String(m.content);
+        return '<div style="font-size:13px;line-height:1.5;margin:2px 0;padding-left:8px;border-left:2px solid var(--divider);white-space:pre-wrap;word-break:break-word">' + escapeHtml(c.slice(0, 120)) + (c.length > 120 ? "…" : "") + '</div>';
+      }).join("");
+    body.appendChild(wrap);
+  }
+  $("mm-confirm").textContent = "合并 " + groups.length + " 组（" + total + " → " + (total - groups.length) + " 条）";
+  $("modal-memory-merge").classList.add("show");
+});
+$("mm-cancel").addEventListener("click", () => $("modal-memory-merge").classList.remove("show"));
+$("mm-confirm").addEventListener("click", async () => {
+  const groups = memMergeGroups;
+  if (!groups.length) return;
+  const removed = [];
+  for (const g of groups) removed.push(...mergeMemoryGroup(g.members));
+  memories = memories.filter(m => !removed.includes(m.id));
+  await saveMemories();
+  $("modal-memory-merge").classList.remove("show");
+  renderMemories();
+  toast("✅ 已合并 " + groups.length + " 组，移除 " + removed.length + " 条重复记忆");
+});
+
+/* ================= 全局导航与事件 ================= */
+document.querySelectorAll("[data-nav]").forEach(btn => {
+  btn.addEventListener("click", () => goPage(btn.dataset.nav));
+});
+document.querySelectorAll(".nav-back[data-back]").forEach(btn => {
+  btn.addEventListener("click", () => goPage("chat"));
+});
+$("chat-title-btn").addEventListener("click", () => goPage("settings"));
+$("chat-convs-btn").addEventListener("click", () => { renderConvList(); goPage("convs"); });
+$("new-conv-btn").addEventListener("click", newConversation);
+$("conv-search").addEventListener("input", renderConvList);
+$("stop-btn").addEventListener("click", stopGeneration);
+
+$("send-btn").addEventListener("click", sendMessage);
+$("chat-input").addEventListener("input", () => {
+  autoResizeInput();
+  updateSendBtn();
+});
+$("chat-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+async function refreshAllViews() {
+  loadApiKeyInput();
+  loadKnowledgeSettings();
+  loadModelSettings();
+  renderChat();
+  renderConvList();
+  renderDocList();
+  renderSummaries();
+  renderDevLogs();
+  renderMemories();
+  await renderBackupStats();
+  updateChatTitle();
+  showPage(location.hash.replace("#", "") || "chat");
+}
+
+/* ================= 初始化 ================= */
+(async function init() {
+  // 1. 迁移旧数据到 IndexedDB（失败自动回退 localStorage，不丢数据）
+  await migrateStorage();
+  // 2. 加载全部数据（IndexedDB 优先，缺失时回退 localStorage）
+  await loadAll();
+  await seedDevLogsIfNeeded();
+  if (!messages.length) {
+    const welcome = { id: uid(), content: "你好！我是你的AI助手。", displayedContent: "你好！我是你的AI助手。", isUser: false, convId: currentConvId };
+    messages.push(welcome);
+    await saveMessages();
+  }
+  await refreshAllViews();
+})();
+</script>
+</body>
+</html>
